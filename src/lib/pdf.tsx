@@ -402,8 +402,8 @@ async function renderPdfKitFallback(
   data: PdfDocumentData,
   branding: PdfBranding
 ): Promise<Buffer> {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const PDFDocument = require('pdfkit');
+  const pdfkitMod = await (new Function('return import("pdfkit")')() as Promise<any>);
+  const PDFDocument = pdfkitMod.default || pdfkitMod;
   const accent = /^#[0-9A-Fa-f]{3,8}$/.test(branding.pdfAccentColor || '')
     ? branding.pdfAccentColor
     : '#D4AF37';

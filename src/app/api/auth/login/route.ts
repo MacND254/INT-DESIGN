@@ -7,9 +7,32 @@ import {
   signPending2FAToken,
   signSessionToken,
 } from '@/lib/auth';
+import {
+  checkRateLimit,
+  formatRetryAfter,
+  getClientIp,
+  recordRateLimitAttempt,
+  resetRateLimit,
+} from '@/lib/rate-limit';
+
+const LOGIN_MAX_ATTEMPTS = 5;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const ipKey = `login:ip:${ip}`;
+    const ipLimit = checkRateLimit(ipKey, LOGIN_MAX_ATTEMPTS, LOGIN_WINDOW_MS);
+    if (!ipLimit.allowed) {
+      return NextResponse.json(
+        { error: `Too many login attempts. Please try again in ${formatRetryAfter(ipLimit.retryAfterSeconds)}.` },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(ipLimit.retryAfterSeconds) },
+        }
+      );
+    }
+
     const body = await req.json();
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
@@ -18,15 +41,34 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Email and password are required.' }, { status: 400 });
     }
 
+    const emailKey = `login:email:${email}`;
+    const emailLimit = checkRateLimit(emailKey, LOGIN_MAX_ATTEMPTS, LOGIN_WINDOW_MS);
+    if (!emailLimit.allowed) {
+      return NextResponse.json(
+        { error: `Too many login attempts. Please try again in ${formatRetryAfter(emailLimit.retryAfterSeconds)}.` },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(emailLimit.retryAfterSeconds) },
+        }
+      );
+    }
+
     const user = await prisma.adminUser.findUnique({ where: { email } });
     if (!user) {
+      recordRateLimitAttempt(ipKey, LOGIN_WINDOW_MS);
+      recordRateLimitAttempt(emailKey, LOGIN_WINDOW_MS);
       return NextResponse.json({ error: 'Invalid credentials.' }, { status: 401 });
     }
 
     const validPassword = await bcrypt.compare(password, user.passwordHash);
     if (!validPassword) {
+      recordRateLimitAttempt(ipKey, LOGIN_WINDOW_MS);
+      recordRateLimitAttempt(emailKey, LOGIN_WINDOW_MS);
       return NextResponse.json({ error: 'Invalid credentials.' }, { status: 401 });
     }
+
+    resetRateLimit(ipKey);
+    resetRateLimit(emailKey);
 
     // If 2FA is enabled, require 6-digit TOTP verification before issuing full session
     if (user.twoFactorEnabled && user.totpSecret) {

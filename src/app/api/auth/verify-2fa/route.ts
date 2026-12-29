@@ -7,14 +7,37 @@ import {
   SESSION_COOKIE_NAME,
   signSessionToken,
 } from '@/lib/auth';
+import {
+  checkRateLimit,
+  formatRetryAfter,
+  getClientIp,
+  recordRateLimitAttempt,
+  resetRateLimit,
+} from '@/lib/rate-limit';
+
+const VERIFY_2FA_MAX_ATTEMPTS = 5;
+const VERIFY_2FA_WINDOW_MS = 10 * 60 * 1000;
 
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
     const pending = await getPending2FASession();
     if (!pending) {
       return NextResponse.json(
         { error: 'Login session expired. Please sign in with your password again.' },
         { status: 401 }
+      );
+    }
+
+    const rateKey = `2fa:${ip}:${pending.sub}`;
+    const limit = checkRateLimit(rateKey, VERIFY_2FA_MAX_ATTEMPTS, VERIFY_2FA_WINDOW_MS);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: `Too many verification attempts. Please try again in ${formatRetryAfter(limit.retryAfterSeconds)}.` },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(limit.retryAfterSeconds) },
+        }
       );
     }
 
@@ -31,8 +54,11 @@ export async function POST(req: Request) {
 
     const isValid = authenticator.verify({ token: code, secret: user.totpSecret });
     if (!isValid) {
+      recordRateLimitAttempt(rateKey, VERIFY_2FA_WINDOW_MS);
       return NextResponse.json({ error: 'Invalid authenticator code. Please try again.' }, { status: 401 });
     }
+
+    resetRateLimit(rateKey);
 
     if (!user.twoFactorEnabled) {
       await prisma.adminUser.update({

@@ -12,9 +12,6 @@ export default function AdminLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
-  const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string | null>(null);
-  const [manualKey, setManualKey] = useState<string | null>(null);
-  const [setupRequired, setSetupRequired] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,9 +34,6 @@ export default function AdminLoginPage() {
         return;
       }
 
-      setSetupRequired(false);
-      setQrCodeDataUrl(null);
-      setManualKey(null);
       setStep('2fa');
     } catch (err: any) {
       setError(err.message || 'Authentication failed.');
@@ -77,10 +71,10 @@ export default function AdminLoginPage() {
           A
         </div>
         <h1 className="font-serif text-3xl font-bold tracking-[0.14em] text-white">
-          STUDIO ADMIN
+          STUDIO PORTAL
         </h1>
         <p className="mt-2 text-xs uppercase tracking-[0.2em] text-neutral-400">
-          2FA-Protected Management Portal
+          Authorized Access
         </p>
       </div>
 
@@ -96,7 +90,7 @@ export default function AdminLoginPage() {
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
                 <label className="block text-xs uppercase tracking-wider font-semibold text-neutral-300 mb-1.5">
-                  Admin Email
+                  Email
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-neutral-500 absolute left-3.5 top-3.5" />
@@ -105,7 +99,7 @@ export default function AdminLoginPage() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="admin@aureliainteriors.com"
+                    placeholder="name@domain.com"
                     className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-neutral-800 bg-luxury-black text-sm text-white focus:outline-none focus:border-luxury-gold"
                   />
                 </div>
@@ -133,7 +127,7 @@ export default function AdminLoginPage() {
                 disabled={loading}
                 className="w-full py-3 rounded-lg bg-luxury-gold hover:bg-luxury-gold-light text-luxury-black font-semibold text-xs uppercase tracking-[0.18em] flex items-center justify-center gap-2 transition disabled:opacity-50"
               >
-                <span>{loading ? 'Verifying...' : 'Continue to 2FA'}</span>
+                <span>{loading ? 'Signing in...' : 'Sign In'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
@@ -141,22 +135,8 @@ export default function AdminLoginPage() {
             <form onSubmit={handleVerify2FA} className="space-y-5">
               <div className="flex items-center gap-2 text-luxury-gold text-xs font-semibold uppercase tracking-wider">
                 <ShieldCheck className="w-4 h-4" />
-                <span>{setupRequired ? 'Set Up Authenticator 2FA' : 'Two-Factor Verification'}</span>
+                <span>Two-Factor Verification</span>
               </div>
-
-              {setupRequired && qrCodeDataUrl && (
-                <div className="p-4 rounded-xl bg-white text-luxury-black text-center space-y-2.5">
-                  <p className="text-xs font-semibold">
-                    Scan this QR code with Google Authenticator, Authy, or 1Password:
-                  </p>
-                  <img src={qrCodeDataUrl} alt="2FA QR Code" className="w-44 h-44 mx-auto" />
-                  {manualKey && (
-                    <p className="text-[11px] font-mono bg-neutral-100 p-2 rounded break-all">
-                      Key: {manualKey}
-                    </p>
-                  )}
-                </div>
-              )}
 
               <div>
                 <label className="block text-xs uppercase tracking-wider font-semibold text-neutral-300 mb-1.5">

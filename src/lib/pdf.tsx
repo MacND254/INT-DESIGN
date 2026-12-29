@@ -402,8 +402,18 @@ async function renderPdfKitFallback(
   data: PdfDocumentData,
   branding: PdfBranding
 ): Promise<Buffer> {
-  const pdfkitMod = await (new Function('return import("pdfkit")')() as Promise<any>);
+  const [pdfkitMod, helvMod, helvBoldMod] = await Promise.all([
+    new Function('return import("pdfkit")')() as Promise<any>,
+    import('pdfkit/standard-fonts/Helvetica'),
+    import('pdfkit/standard-fonts/HelveticaBold'),
+  ]);
   const PDFDocument = pdfkitMod.default || pdfkitMod;
+  if (typeof pdfkitMod.registerStdFonts === 'function') {
+    pdfkitMod.registerStdFonts(
+      (helvMod as any).default || helvMod,
+      (helvBoldMod as any).default || helvBoldMod
+    );
+  }
   const accent = /^#[0-9A-Fa-f]{3,8}$/.test(branding.pdfAccentColor || '')
     ? branding.pdfAccentColor
     : '#D4AF37';

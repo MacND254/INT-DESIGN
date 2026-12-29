@@ -6,21 +6,22 @@ const prisma = new PrismaClient();
 async function main() {
   console.log('Seeding Aurelia Interiors database...');
 
-  const adminEmail = (process.env.ADMIN_EMAIL || 'admin@aureliainteriors.com').trim().toLowerCase();
-  const adminPassword = process.env.ADMIN_PASSWORD || 'ChangeMe2026!';
-  const adminName = process.env.ADMIN_NAME || 'Studio Director';
+  const existingAdmins = await prisma.adminUser.count();
+  if (existingAdmins === 0) {
+    const adminEmail = (process.env.ADMIN_EMAIL || 'admin@aureliainteriors.com').trim().toLowerCase();
+    const adminPassword = process.env.ADMIN_PASSWORD || 'ChangeMe2026!';
+    const adminName = process.env.ADMIN_NAME || 'Studio Director';
 
-  const passwordHash = await bcrypt.hash(adminPassword, 12);
-  await prisma.adminUser.upsert({
-    where: { email: adminEmail },
-    update: {},
-    create: {
-      email: adminEmail,
-      name: adminName,
-      passwordHash,
-      twoFactorEnabled: false,
-    },
-  });
+    const passwordHash = await bcrypt.hash(adminPassword, 12);
+    await prisma.adminUser.create({
+      data: {
+        email: adminEmail,
+        name: adminName,
+        passwordHash,
+        twoFactorEnabled: false,
+      },
+    });
+  }
 
   await prisma.studioSettings.upsert({
     where: { id: 'default' },

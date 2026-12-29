@@ -3,9 +3,8 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
 
 enum InquiryStatus {
@@ -28,6 +27,7 @@ model AdminUser {
   passwordHash     String
   totpSecret       String?
   twoFactorEnabled Boolean  @default(false)
+  activeSessionId  String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 

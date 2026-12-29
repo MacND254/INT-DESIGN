@@ -2,10 +2,11 @@ import { NextResponse } from 'next/server';
 import { authenticator } from 'otplib';
 import { prisma } from '@/lib/prisma';
 import {
+  createAdminSession,
   getPending2FASession,
   PENDING_2FA_COOKIE_NAME,
   SESSION_COOKIE_NAME,
-  signSessionToken,
+  SESSION_MAX_AGE_SECONDS,
 } from '@/lib/auth';
 import {
   checkRateLimit,
@@ -67,11 +68,10 @@ export async function POST(req: Request) {
       });
     }
 
-    const sessionToken = await signSessionToken({
-      sub: user.id,
+    const { token: sessionToken } = await createAdminSession({
+      id: user.id,
       email: user.email,
       name: user.name,
-      twoFactorVerified: true,
     });
 
     const res = NextResponse.json({
@@ -84,7 +84,7 @@ export async function POST(req: Request) {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
-      maxAge: 60 * 60 * 12,
+      maxAge: SESSION_MAX_AGE_SECONDS,
       path: '/',
     });
 

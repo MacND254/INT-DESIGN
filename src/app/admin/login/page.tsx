@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Lock, Mail, ShieldCheck, ArrowRight, ArrowLeft } from 'lucide-react';
@@ -14,6 +14,17 @@ export default function AdminLoginPage() {
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const reason = params.get('reason');
+    if (reason === 'timeout') {
+      setNotice('Your session timed out due to inactivity. Please sign in again.');
+    } else if (reason === 'session_expired') {
+      setNotice('Your session expired or was signed in from another location.');
+    }
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,6 +91,11 @@ export default function AdminLoginPage() {
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-neutral-950 border border-luxury-gold/30 rounded-2xl p-6 sm:p-8 shadow-2xl">
+          {notice && !error && (
+            <div className="mb-5 p-3 rounded-lg bg-amber-950/60 border border-amber-700/60 text-amber-200 text-xs">
+              {notice}
+            </div>
+          )}
           {error && (
             <div className="mb-5 p-3 rounded-lg bg-red-950/60 border border-red-800 text-red-200 text-xs">
               {error}

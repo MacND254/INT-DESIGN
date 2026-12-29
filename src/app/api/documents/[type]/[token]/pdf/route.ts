@@ -3,13 +3,20 @@ import { prisma } from '@/lib/prisma';
 import { renderStudioPdfBuffer } from '@/lib/pdf';
 import { formatShortDate } from '@/lib/format';
 
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: { type: string; token: string } }
 ) {
   try {
     const docType = params.type.toLowerCase();
     const token = params.token;
+    const { searchParams } = new URL(req.url);
+    const isDownload =
+      searchParams.get('download') === '1' || searchParams.get('download') === 'true';
+    const disposition = isDownload ? 'attachment' : 'inline';
 
     if (docType !== 'quote' && docType !== 'invoice') {
       return NextResponse.json({ error: 'Invalid document type.' }, { status: 400 });
@@ -61,7 +68,8 @@ export async function GET(
       return new NextResponse(new Uint8Array(buffer), {
         headers: {
           'Content-Type': 'application/pdf',
-          'Content-Disposition': `inline; filename="${quote.quoteNumber}.pdf"`,
+          'Content-Disposition': `${disposition}; filename="${quote.quoteNumber}.pdf"`,
+          'Cache-Control': 'no-store, max-age=0',
         },
       });
     }
@@ -97,7 +105,8 @@ export async function GET(
     return new NextResponse(new Uint8Array(buffer), {
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `inline; filename="${invoice.invoiceNumber}.pdf"`,
+        'Content-Disposition': `${disposition}; filename="${invoice.invoiceNumber}.pdf"`,
+        'Cache-Control': 'no-store, max-age=0',
       },
     });
   } catch (err) {

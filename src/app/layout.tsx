@@ -1,10 +1,30 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
+import { PwaManager } from '@/components/PwaManager';
 import './globals.css';
+
+export const viewport: Viewport = {
+  themeColor: '#D4AF37',
+  width: 'device-width',
+  initialScale: 1,
+};
 
 export const metadata: Metadata = {
   title: 'Aurelia Interiors | Luxury Modern Interior Design Studio',
   description:
     'Bespoke residential and commercial interior architecture, custom millwork, and curated luxury furnishings.',
+  applicationName: 'Aurelia Interiors',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'Aurelia Interiors',
+  },
+  icons: {
+    icon: [
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
   openGraph: {
     title: 'Aurelia Interiors | Luxury Modern Interior Design Studio',
     description:
@@ -30,6 +50,7 @@ export default function RootLayout({
       </head>
       <body className="font-sans antialiased bg-white text-luxury-black selection:bg-luxury-gold/30 selection:text-luxury-black">
         {children}
+        <PwaManager />
       </body>
     </html>
   );

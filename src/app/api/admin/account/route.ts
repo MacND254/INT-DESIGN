@@ -1,7 +1,12 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
-import { requireAdminApi, SESSION_COOKIE_NAME, signSessionToken } from '@/lib/auth';
+import {
+  createAdminSession,
+  requireAdminApi,
+  SESSION_COOKIE_NAME,
+  SESSION_MAX_AGE_SECONDS,
+} from '@/lib/auth';
 
 export async function GET() {
   const auth = await requireAdminApi();
@@ -98,11 +103,10 @@ export async function PATCH(req: Request) {
       },
     });
 
-    const refreshedToken = await signSessionToken({
-      sub: updated.id,
+    const { token: refreshedToken } = await createAdminSession({
+      id: updated.id,
       email: updated.email,
       name: updated.name,
-      twoFactorVerified: true,
     });
 
     const res = NextResponse.json({
@@ -115,7 +119,7 @@ export async function PATCH(req: Request) {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
-      maxAge: 60 * 60 * 12,
+      maxAge: SESSION_MAX_AGE_SECONDS,
       path: '/',
     });
 

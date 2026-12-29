@@ -51,7 +51,10 @@ export function StudioPdfDocument({
   data: PdfDocumentData;
   branding: PdfBranding;
 }) {
-  const accent = branding.pdfAccentColor || '#D4AF37';
+  const validAccent = /^#[0-9A-Fa-f]{3,8}$/.test(branding.pdfAccentColor || '')
+    ? branding.pdfAccentColor
+    : '#D4AF37';
+  const accent = validAccent;
   const currency = branding.currency || 'KES';
 
   const subtotal = data.items.reduce(
@@ -361,10 +364,61 @@ export function StudioPdfDocument({
   );
 }
 
+async function resolveSafeLogoDataUri(logoUrl?: string): Promise<string | undefined> {
+  if (!logoUrl) return undefined;
+  const trimmed = logoUrl.trim();
+  if (!trimmed) return undefined;
+
+  if (trimmed.startsWith('data:image/')) {
+    const match = trimmed.match(/^data:image\/(png|jpeg|jpg);base64,/i);
+    return match ? trimmed : undefined;
+  }
+
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 3500);
+      const res = await fetch(trimmed, { signal: controller.signal });
+      clearTimeout(timeout);
+      if (!res.ok) return undefined;
+
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      let mime = '';
+      if (contentType.includes('image/png')) mime = 'image/png';
+      else if (contentType.includes('image/jpeg') || contentType.includes('image/jpg')) mime = 'image/jpeg';
+      else return undefined;
+
+      const arrayBuf = await res.arrayBuffer();
+      return `data:${mime};base64,${Buffer.from(arrayBuf).toString('base64')}`;
+    } catch {
+      return undefined;
+    }
+  }
+
+  return undefined;
+}
+
 export async function renderStudioPdfBuffer(
   data: PdfDocumentData,
   branding: PdfBranding
 ): Promise<Buffer> {
-  const buf = await renderToBuffer(<StudioPdfDocument data={data} branding={branding} />);
-  return Buffer.from(buf);
+  const safeLogoUrl = await resolveSafeLogoDataUri(branding.logoUrl);
+  const safeBranding: PdfBranding = {
+    ...branding,
+    logoUrl: safeLogoUrl,
+  };
+
+  try {
+    const buf = await renderToBuffer(<StudioPdfDocument data={data} branding={safeBranding} />);
+    return Buffer.from(buf);
+  } catch (err) {
+    if (safeBranding.logoUrl) {
+      console.warn('PDF render failed with logo, retrying without logo:', err);
+      const buf = await renderToBuffer(
+        <StudioPdfDocument data={data} branding={{ ...safeBranding, logoUrl: undefined }} />
+      );
+      return Buffer.from(buf);
+    }
+    throw err;
+  }
 }

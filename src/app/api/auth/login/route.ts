@@ -2,10 +2,11 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import {
+  createAdminSession,
   PENDING_2FA_COOKIE_NAME,
   SESSION_COOKIE_NAME,
+  SESSION_MAX_AGE_SECONDS,
   signPending2FAToken,
-  signSessionToken,
 } from '@/lib/auth';
 import {
   checkRateLimit,
@@ -94,11 +95,10 @@ export async function POST(req: Request) {
     }
 
     // If 2FA is not yet enabled, sign in directly so admin can configure 2FA in Account Settings
-    const sessionToken = await signSessionToken({
-      sub: user.id,
+    const { token: sessionToken } = await createAdminSession({
+      id: user.id,
       email: user.email,
       name: user.name,
-      twoFactorVerified: true,
     });
 
     const res = NextResponse.json({
@@ -117,7 +117,7 @@ export async function POST(req: Request) {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
-      maxAge: 60 * 60 * 12,
+      maxAge: SESSION_MAX_AGE_SECONDS,
       path: '/',
     });
 

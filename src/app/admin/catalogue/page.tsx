@@ -273,6 +273,8 @@ export default function AdminCataloguePage() {
                 label="Product Image *"
                 value={form.imageUrl}
                 onChange={(url) => setForm({ ...form, imageUrl: url })}
+                enableCamera
+                autoRemoveBackground
               />
 
               <div className="flex items-center gap-6 pt-1 text-xs text-neutral-300">

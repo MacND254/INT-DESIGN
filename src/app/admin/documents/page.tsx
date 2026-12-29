@@ -8,6 +8,7 @@ import {
   Edit2,
   Trash2,
   FileDown,
+  Eye,
   Mail,
   MessageCircle,
   ArrowRightLeft,
@@ -222,6 +223,39 @@ export default function AdminDocumentsPage() {
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   };
 
+  const handleDownloadPdf = async (doc: StudioDoc) => {
+    const type = tab === 'quotes' ? 'quote' : 'invoice';
+    const docNum = doc.quoteNumber || doc.invoiceNumber || type;
+    const pdfUrl = `/api/documents/${type}/${doc.publicToken}/pdf?download=1`;
+    setActionMsg(`Generating ${docNum}.pdf...`);
+    try {
+      const res = await fetch(pdfUrl, { cache: 'no-store' });
+      if (!res.ok) {
+        let message = 'Failed to generate PDF.';
+        try {
+          const errData = await res.json();
+          if (errData?.error) message = errData.error;
+        } catch {
+          // ignore non-JSON error body
+        }
+        throw new Error(message);
+      }
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = `${docNum}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+      setActionMsg(null);
+    } catch (err: any) {
+      setActionMsg(null);
+      alert(err.message || 'Failed to download PDF.');
+    }
+  };
+
   const { subtotal, tax, total } = calcTotals(form);
 
   return (
@@ -327,10 +361,18 @@ export default function AdminDocumentsPage() {
                           target="_blank"
                           rel="noreferrer"
                           className="p-1.5 rounded border border-neutral-800 hover:border-luxury-gold text-neutral-300 hover:text-luxury-gold"
-                          title="Download / View PDF"
+                          title="View PDF"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadPdf(doc)}
+                          className="p-1.5 rounded border border-neutral-800 hover:border-luxury-gold text-neutral-300 hover:text-luxury-gold"
+                          title="Download PDF"
                         >
                           <FileDown className="w-4 h-4" />
-                        </a>
+                        </button>
                         <button
                           type="button"
                           onClick={() => handleSendEmail(doc)}

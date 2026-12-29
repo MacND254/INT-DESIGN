@@ -84,11 +84,19 @@ export default async function AdminOverviewPage() {
           </div>
         </div>
 
-        <div className="p-6 rounded-xl border border-neutral-800 bg-neutral-950 space-y-2">
-          <h2 className="font-serif text-xl font-bold text-white">Security &amp; Hosting Status</h2>
+        <div className="p-6 rounded-xl border border-neutral-800 bg-neutral-950 space-y-3">
+          <h2 className="font-serif text-xl font-bold text-white">Security &amp; Account</h2>
           <p className="text-xs text-neutral-400 leading-relaxed">
-            Your admin session is secured with HTTP-only JWT cookies and mandatory TOTP Authenticator 2FA. Image uploads automatically route to Vercel Blob or Cloudinary when configured in environment variables.
+            Your admin session is secured with HTTP-only JWT cookies. Manage your admin email, password, and Authenticator App 2FA from Account &amp; 2FA.
           </p>
+          <div className="pt-1">
+            <Link
+              href="/admin/account"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-luxury-gold/50 text-luxury-gold hover:bg-luxury-gold/10 text-xs font-semibold"
+            >
+              Manage Email, Password &amp; 2FA
+            </Link>
+          </div>
         </div>
       </div>
     </AdminShell>

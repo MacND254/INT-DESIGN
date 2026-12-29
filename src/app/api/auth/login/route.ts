@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { authenticator } from 'otplib';
-import QRCode from 'qrcode';
 import { prisma } from '@/lib/prisma';
-import { PENDING_2FA_COOKIE_NAME, signPending2FAToken } from '@/lib/auth';
+import {
+  PENDING_2FA_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+  signPending2FAToken,
+  signSessionToken,
+} from '@/lib/auth';
 
 export async function POST(req: Request) {
   try {
@@ -25,41 +28,54 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid credentials.' }, { status: 401 });
     }
 
-    let totpSecret = user.totpSecret;
-    let qrCodeDataUrl: string | undefined;
-    let manualKey: string | undefined;
+    // If 2FA is enabled, require 6-digit TOTP verification before issuing full session
+    if (user.twoFactorEnabled && user.totpSecret) {
+      const pendingToken = await signPending2FAToken({
+        sub: user.id,
+        email: user.email,
+        name: user.name,
+      });
 
-    if (!user.twoFactorEnabled || !totpSecret) {
-      if (!totpSecret) {
-        totpSecret = authenticator.generateSecret();
-        await prisma.adminUser.update({
-          where: { id: user.id },
-          data: { totpSecret },
-        });
-      }
-      const otpAuthUrl = authenticator.keyuri(user.email, 'Aurelia Interiors Admin', totpSecret);
-      qrCodeDataUrl = await QRCode.toDataURL(otpAuthUrl);
-      manualKey = totpSecret;
+      const res = NextResponse.json({
+        requires2FA: true,
+      });
+
+      res.cookies.set(PENDING_2FA_COOKIE_NAME, pendingToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 600,
+        path: '/',
+      });
+
+      return res;
     }
 
-    const pendingToken = await signPending2FAToken({
+    // If 2FA is not yet enabled, sign in directly so admin can configure 2FA in Account Settings
+    const sessionToken = await signSessionToken({
       sub: user.id,
       email: user.email,
       name: user.name,
+      twoFactorVerified: true,
     });
 
     const res = NextResponse.json({
-      requires2FA: true,
-      twoFactorSetupRequired: !user.twoFactorEnabled,
-      qrCodeDataUrl,
-      manualKey,
+      requires2FA: false,
+      success: true,
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        twoFactorEnabled: false,
+      },
     });
 
-    res.cookies.set(PENDING_2FA_COOKIE_NAME, pendingToken, {
+    res.cookies.delete(PENDING_2FA_COOKIE_NAME);
+    res.cookies.set(SESSION_COOKIE_NAME, sessionToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
-      maxAge: 600,
+      maxAge: 60 * 60 * 12,
       path: '/',
     });
 

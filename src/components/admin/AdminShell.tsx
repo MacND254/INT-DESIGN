@@ -10,6 +10,7 @@ import {
   Inbox,
   FileText,
   Settings,
+  ShieldCheck,
   LogOut,
   ExternalLink,
   Menu,
@@ -23,6 +24,7 @@ const NAV_ITEMS = [
   { href: '/admin/inquiries', label: 'Inquiries', icon: Inbox },
   { href: '/admin/documents', label: 'Quotes & Invoices', icon: FileText },
   { href: '/admin/settings', label: 'Settings & Mail', icon: Settings },
+  { href: '/admin/account', label: 'Account & 2FA', icon: ShieldCheck },
 ];
 
 export function AdminShell({

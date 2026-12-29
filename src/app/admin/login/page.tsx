@@ -31,9 +31,15 @@ export default function AdminLoginPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Login failed.');
 
-      setSetupRequired(Boolean(data.twoFactorSetupRequired));
-      setQrCodeDataUrl(data.qrCodeDataUrl || null);
-      setManualKey(data.manualKey || null);
+      if (!data.requires2FA) {
+        router.push('/admin');
+        router.refresh();
+        return;
+      }
+
+      setSetupRequired(false);
+      setQrCodeDataUrl(null);
+      setManualKey(null);
       setStep('2fa');
     } catch (err: any) {
       setError(err.message || 'Authentication failed.');

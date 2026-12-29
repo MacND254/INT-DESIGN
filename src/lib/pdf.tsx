@@ -398,6 +398,202 @@ async function resolveSafeLogoDataUri(logoUrl?: string): Promise<string | undefi
   return undefined;
 }
 
+async function renderPdfKitFallback(
+  data: PdfDocumentData,
+  branding: PdfBranding
+): Promise<Buffer> {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const PDFDocument = require('pdfkit');
+  const accent = /^#[0-9A-Fa-f]{3,8}$/.test(branding.pdfAccentColor || '')
+    ? branding.pdfAccentColor
+    : '#D4AF37';
+  const currency = branding.currency || 'KES';
+
+  const subtotal = data.items.reduce(
+    (sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0),
+    0
+  );
+  const discountAmt = Math.max(0, Number(data.discount) || 0);
+  const taxableBase = Math.max(0, subtotal - discountAmt);
+  const taxRate = Math.max(0, Number(data.taxRate) || 0);
+  const taxAmt = (taxableBase * taxRate) / 100;
+  const grandTotal = taxableBase + taxAmt;
+
+  return new Promise((resolve, reject) => {
+    try {
+      const doc = new PDFDocument({ size: 'A4', margin: 34 });
+      const chunks: Buffer[] = [];
+      doc.on('data', (chunk: Buffer) => chunks.push(chunk));
+      doc.on('end', () => resolve(Buffer.concat(chunks)));
+      doc.on('error', reject);
+
+      const pageWidth = doc.page.width - 68;
+
+      // Header banner
+      doc.rect(34, 34, pageWidth, 92).fill('#0A0A0A');
+      doc.rect(34, 123, pageWidth, 3).fill(accent);
+
+      doc.fillColor(accent).font('Helvetica-Bold').fontSize(15).text(branding.studioName, 48, 48, {
+        width: pageWidth * 0.56,
+      });
+
+      let leftY = doc.y + 2;
+      doc.fillColor('#D4D4D8').font('Helvetica').fontSize(8.5);
+      if (branding.slogan) {
+        doc.text(branding.slogan, 48, leftY, { width: pageWidth * 0.56 });
+        leftY = doc.y + 1;
+      }
+      if (branding.address) {
+        doc.text(branding.address, 48, leftY, { width: pageWidth * 0.56 });
+        leftY = doc.y + 1;
+      }
+      const contactLine = [branding.contactPhone, branding.contactEmail].filter(Boolean).join('  |  ');
+      if (contactLine) {
+        doc.text(contactLine, 48, leftY, { width: pageWidth * 0.56 });
+        leftY = doc.y + 1;
+      }
+      if (branding.taxPin) {
+        doc.text(`Tax / PIN: ${branding.taxPin}`, 48, leftY, { width: pageWidth * 0.56 });
+      }
+
+      // Right header title
+      const rightX = 34 + pageWidth * 0.58;
+      const rightW = pageWidth * 0.42 - 14;
+      doc
+        .fillColor('#FFFFFF')
+        .font('Helvetica-Bold')
+        .fontSize(15)
+        .text(data.docType === 'QUOTE' ? 'OFFICIAL QUOTATION' : 'TAX INVOICE', rightX, 48, {
+          width: rightW,
+          align: 'right',
+        });
+      doc
+        .fillColor(accent)
+        .font('Helvetica-Bold')
+        .fontSize(11)
+        .text(data.docNumber, rightX, 68, { width: rightW, align: 'right' });
+      doc
+        .fillColor('#D4D4D8')
+        .font('Helvetica')
+        .fontSize(8.5)
+        .text(`Issue Date: ${data.issueDate}`, rightX, 85, { width: rightW, align: 'right' });
+      if (data.dueDate) {
+        doc.text(`Due / Valid Until: ${data.dueDate}`, rightX, 97, { width: rightW, align: 'right' });
+      }
+      doc.text(`Status: ${data.status}`, rightX, data.dueDate ? 109 : 97, {
+        width: rightW,
+        align: 'right',
+      });
+
+      // Client Details Box
+      let y = 142;
+      doc.rect(34, y, pageWidth, 68).fill('#F5F2EB');
+      doc.rect(34, y, 3, 68).fill(accent);
+      doc.fillColor('#71717A').font('Helvetica-Bold').fontSize(7.5).text('PREPARED FOR', 46, y + 10);
+      doc.fillColor('#0A0A0A').font('Helvetica-Bold').fontSize(10.5).text(data.clientName, 46, y + 21);
+      doc.fillColor('#3F3F46').font('Helvetica').fontSize(8.5);
+      let cy = y + 35;
+      if (data.clientAddress) {
+        doc.text(data.clientAddress, 46, cy);
+        cy += 11;
+      }
+      if (data.clientPhone) {
+        doc.text(`Tel: ${data.clientPhone}`, 46, cy);
+        cy += 11;
+      }
+      if (data.clientEmail) {
+        doc.text(`Email: ${data.clientEmail}`, 46, cy);
+      }
+
+      // Table Header
+      y = 226;
+      doc.rect(34, y, pageWidth, 22).fill('#0A0A0A');
+      doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(8);
+      doc.text('DESCRIPTION', 44, y + 7, { width: pageWidth * 0.48 });
+      doc.text('QTY', 34 + pageWidth * 0.5, y + 7, { width: pageWidth * 0.1, align: 'center' });
+      doc.text('UNIT PRICE', 34 + pageWidth * 0.62, y + 7, { width: pageWidth * 0.17, align: 'right' });
+      doc.text('TOTAL', 34 + pageWidth * 0.8, y + 7, { width: pageWidth * 0.18, align: 'right' });
+
+      y += 22;
+      data.items.forEach((item) => {
+        if (y > 710) {
+          doc.addPage();
+          y = 40;
+        }
+        const qty = Number(item.quantity) || 0;
+        const unitPrice = Number(item.unitPrice) || 0;
+        const lineTotal = qty * unitPrice;
+
+        doc.rect(34, y, pageWidth, 22).stroke('#E4E4E7');
+        doc.fillColor('#18181B').font('Helvetica').fontSize(8.5);
+        doc.text(item.description, 44, y + 6, { width: pageWidth * 0.48, ellipsis: true });
+        doc.text(String(qty), 34 + pageWidth * 0.5, y + 6, { width: pageWidth * 0.1, align: 'center' });
+        doc.text(fmtMoney(unitPrice, currency), 34 + pageWidth * 0.62, y + 6, {
+          width: pageWidth * 0.17,
+          align: 'right',
+        });
+        doc.font('Helvetica-Bold').text(fmtMoney(lineTotal, currency), 34 + pageWidth * 0.8, y + 6, {
+          width: pageWidth * 0.18,
+          align: 'right',
+        });
+        y += 22;
+      });
+
+      // Totals
+      y += 14;
+      const totX = 34 + pageWidth - 220;
+      doc.rect(totX, y, 220, discountAmt > 0 ? 78 : 64).fill('#FAF9F6').stroke('#E4E4E7');
+      let ty = y + 8;
+      doc.fillColor('#3F3F46').font('Helvetica').fontSize(9);
+      doc.text('Subtotal', totX + 10, ty);
+      doc.text(fmtMoney(subtotal, currency), totX + 10, ty, { width: 200, align: 'right' });
+      ty += 15;
+      if (discountAmt > 0) {
+        doc.text('Discount', totX + 10, ty);
+        doc.text(`-${fmtMoney(discountAmt, currency)}`, totX + 10, ty, { width: 200, align: 'right' });
+        ty += 15;
+      }
+      doc.text(`Tax / VAT (${taxRate}%)`, totX + 10, ty);
+      doc.text(fmtMoney(taxAmt, currency), totX + 10, ty, { width: 200, align: 'right' });
+      ty += 17;
+      doc.moveTo(totX + 10, ty - 3).lineTo(totX + 210, ty - 3).lineWidth(1.5).stroke(accent);
+      doc.fillColor('#0A0A0A').font('Helvetica-Bold').fontSize(10.5);
+      doc.text('Grand Total', totX + 10, ty);
+      doc.text(fmtMoney(grandTotal, currency), totX + 10, ty, { width: 200, align: 'right' });
+
+      y = ty + 32;
+      if (data.notes) {
+        doc.fillColor('#52525B').font('Helvetica-Bold').fontSize(8).text('NOTES', 34, y);
+        doc.fillColor('#27272A').font('Helvetica').fontSize(8.5).text(data.notes, 34, y + 12, {
+          width: pageWidth,
+        });
+        y = doc.y + 12;
+      }
+      if (data.terms) {
+        doc.fillColor('#52525B').font('Helvetica-Bold').fontSize(8).text('PAYMENT TERMS', 34, y);
+        doc.fillColor('#27272A').font('Helvetica').fontSize(8.5).text(data.terms, 34, y + 12, {
+          width: pageWidth,
+        });
+        y = doc.y + 12;
+      }
+      if (branding.pdfFooterNote) {
+        doc
+          .fillColor('#71717A')
+          .font('Helvetica')
+          .fontSize(8)
+          .text(branding.pdfFooterNote, 34, doc.page.height - 50, {
+            width: pageWidth,
+            align: 'center',
+          });
+      }
+
+      doc.end();
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
 export async function renderStudioPdfBuffer(
   data: PdfDocumentData,
   branding: PdfBranding
@@ -413,12 +609,18 @@ export async function renderStudioPdfBuffer(
     return Buffer.from(buf);
   } catch (err) {
     if (safeBranding.logoUrl) {
-      console.warn('PDF render failed with logo, retrying without logo:', err);
-      const buf = await renderToBuffer(
-        <StudioPdfDocument data={data} branding={{ ...safeBranding, logoUrl: undefined }} />
-      );
-      return Buffer.from(buf);
+      try {
+        console.warn('PDF render failed with logo, retrying without logo:', err);
+        const buf = await renderToBuffer(
+          <StudioPdfDocument data={data} branding={{ ...safeBranding, logoUrl: undefined }} />
+        );
+        return Buffer.from(buf);
+      } catch (retryErr) {
+        console.error('React-PDF retry failed, falling back to pdfkit:', retryErr);
+        return renderPdfKitFallback(data, safeBranding);
+      }
     }
-    throw err;
+    console.error('React-PDF render failed, falling back to pdfkit:', err);
+    return renderPdfKitFallback(data, safeBranding);
   }
 }

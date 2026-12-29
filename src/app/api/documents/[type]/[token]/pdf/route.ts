@@ -110,7 +110,8 @@ export async function GET(
       },
     });
   } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
     console.error('PDF generation error:', err);
-    return NextResponse.json({ error: 'Failed to generate PDF.' }, { status: 500 });
+    return NextResponse.json({ error: `Failed to generate PDF: ${detail}` }, { status: 500 });
   }
 }

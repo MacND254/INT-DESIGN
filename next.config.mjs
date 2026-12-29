@@ -8,7 +8,7 @@ const nextConfig = {
     ],
   },
   experimental: {
-    serverComponentsExternalPackages: ['@react-pdf/renderer', 'bcryptjs', 'nodemailer', 'otplib'],
+    serverComponentsExternalPackages: ['@react-pdf/renderer', 'pdfkit', 'bcryptjs', 'nodemailer', 'otplib'],
   },
 };
 

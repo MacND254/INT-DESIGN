@@ -1,0 +1,215 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum InquiryStatus {
+  UNREAD
+  READ
+  CONTACTED
+}
+
+enum DocumentStatus {
+  DRAFT
+  SENT
+  PAID
+  OVERDUE
+}
+
+model AdminUser {
+  id               String   @id @default(cuid())
+  email            String   @unique
+  name             String
+  passwordHash     String
+  totpSecret       String?
+  twoFactorEnabled Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@map("admin_users")
+}
+
+model HeroSlide {
+  id           String   @id @default(cuid())
+  title        String
+  subtitle     String
+  imageUrl     String
+  displayOrder Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("hero_slides")
+}
+
+model PortfolioProject {
+  id           String   @id @default(cuid())
+  title        String
+  category     String
+  description  String
+  location     String?
+  imageUrl     String
+  displayOrder Int      @default(0)
+  isFeatured   Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([category])
+  @@map("portfolio_projects")
+}
+
+model Product {
+  id             String   @id @default(cuid())
+  name           String
+  slug           String   @unique
+  description    String
+  price          Decimal? @db.Decimal(12, 2)
+  currency       String   @default("KES")
+  priceOnRequest Boolean  @default(false)
+  category       String
+  imageUrl       String
+  inStock        Boolean  @default(true)
+  isFeatured     Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([category])
+  @@index([inStock])
+  @@map("products")
+}
+
+model Inquiry {
+  id        String        @id @default(cuid())
+  name      String
+  phone     String
+  email     String
+  message   String
+  status    InquiryStatus @default(UNREAD)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([status])
+  @@map("inquiries")
+}
+
+model DocumentSequence {
+  id         String @id
+  nextNumber Int    @default(1001)
+
+  @@map("document_sequences")
+}
+
+model Quote {
+  id                 String         @id @default(cuid())
+  quoteNumber        String         @unique
+  publicToken        String         @unique @default(cuid())
+  clientName         String
+  clientEmail        String?
+  clientPhone        String?
+  clientAddress      String?
+  issueDate          DateTime       @default(now())
+  dueDate            DateTime?
+  status             DocumentStatus @default(DRAFT)
+  taxRate            Float          @default(16)
+  discount           Float          @default(0)
+  notes              String?
+  terms              String?
+  convertedInvoiceId String?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  items QuoteItem[]
+
+  @@index([status])
+  @@map("quotes")
+}
+
+model QuoteItem {
+  id           String @id @default(cuid())
+  quoteId      String
+  description  String
+  quantity     Float  @default(1)
+  unitPrice    Float  @default(0)
+  displayOrder Int    @default(0)
+
+  quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@index([quoteId])
+  @@map("quote_items")
+}
+
+model Invoice {
+  id            String         @id @default(cuid())
+  invoiceNumber String         @unique
+  publicToken   String         @unique @default(cuid())
+  sourceQuoteId String?
+  clientName    String
+  clientEmail   String?
+  clientPhone   String?
+  clientAddress String?
+  issueDate     DateTime       @default(now())
+  dueDate       DateTime?
+  status        DocumentStatus @default(DRAFT)
+  taxRate       Float          @default(16)
+  discount      Float          @default(0)
+  notes         String?
+  terms         String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  items InvoiceItem[]
+
+  @@index([status])
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id           String @id @default(cuid())
+  invoiceId    String
+  description  String
+  quantity     Float  @default(1)
+  unitPrice    Float  @default(0)
+  displayOrder Int    @default(0)
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+  @@map("invoice_items")
+}
+
+model StudioSettings {
+  id                String   @id @default("default")
+  studioName        String   @default("AURELIA INTERIORS")
+  slogan            String   @default("Sculpted Spaces. Timeless Architectural Luxury.")
+  aboutTitle        String   @default("Crafting Bespoke Interiors Where Form Meets Quiet Opulence")
+  aboutStory        String   @default("Founded on a philosophy of refined minimalism and artisanal craftsmanship, Aurelia Interiors transforms residences, executive suites, and flagship commercial environments into enduring architectural statements.")
+  aboutImageUrl     String   @default("/images/seed/wall-unit.jpeg")
+  contactEmail      String   @default("concierge@aureliainteriors.com")
+  contactPhone      String   @default("+254 700 000 000")
+  whatsappNumber    String   @default("254700000000")
+  address           String   @default("Riverside Drive, Westlands, Nairobi")
+  taxPin            String   @default("")
+  currency          String   @default("KES")
+  logoUrl           String   @default("")
+  pdfAccentColor    String   @default("#D4AF37")
+  pdfTerms          String   @default("50% commitment deposit upon order confirmation; 50% balance prior to delivery & installation.")
+  pdfFooterNote     String   @default("Thank you for commissioning Aurelia Interiors. All bespoke millwork carries a 24-month craftsmanship warranty.")
+  instagramUrl      String   @default("https://instagram.com")
+  pinterestUrl      String   @default("https://pinterest.com")
+  linkedinUrl       String   @default("https://linkedin.com")
+  smtpHost          String   @default("")
+  smtpPort          Int      @default(587)
+  smtpUser          String   @default("")
+  smtpPassEncrypted String   @default("")
+  smtpSecure        Boolean  @default(false)
+  smtpFromName      String   @default("Aurelia Interiors")
+  smtpFromEmail     String   @default("")
+  updatedAt         DateTime @updatedAt
+
+  @@map("studio_settings")
+}

@@ -1,0 +1,47 @@
+
+Build a full-stack commercial website and admin management system for a Luxury Modern interior design studio.
+Tech Stack & Deployment Architecture
+• Framework: Next.js (App Router) with TypeScript.
+• Styling: Tailwind CSS. Use the Google Font El Messiri for headings and accents, paired with a clean sans-serif font for body text.
+• Color Palette: Black (#0A0A0A), Gold (#D4AF37), White (#FFFFFF), and Cream (#F5F2EB).
+• Database & ORM: PostgreSQL hosted on Neon, managed via Prisma ORM (include a clean schema.prisma file ready for npx prisma migrate deploy).
+• File/Image Storage: Configure image uploads to work cleanly on serverless hosting (e.g., Cloudinary or Vercel Blob) rather than local disk storage.
+• Hosting: Structure the repository for seamless GitHub -> Vercel CI/CD deployment, including an .env.example file listing all required environment variables.
+
+Part 1: Public Main Page & Navigation
+
+The site must be fully responsive, mobile-friendly, and SEO-optimized (dynamic metadata, semantic HTML, OpenGraph tags). Use the provided images as initial seed/placeholder data.
+1. Navbar: Sticky header with studio logo/name, smooth-scroll links to sections (Services, About, Portfolio, Catalogue, Contact), and a mobile hamburger menu.
+2. Hero Section: Full-width image carousel with dark overlay and centered text (Brand Name and Slogan). No buttons. Auto-slides every 5 seconds with subtle fade/slide transitions.
+3. Services Section: 3 luxury-styled service boxes with custom gold icons, titles, and brief descriptions.
+4. About Us Section: Split layout—high-resolution studio/project image on the left, studio story and design philosophy on the right.
+5. Portfolio Section: Filterable image grid or carousel (e.g., All, Residential, Commercial) with a lightbox modal to view full-size project photos and brief project descriptions.
+6. Catalogue / Products Section: Responsive product grid displaying studio furniture/decor items with image, title, description, price (support currency formatting and an optional "Price on Request" toggle), and an "Order on WhatsApp" button. Clicking the button opens wa.me with a pre-filled message containing the product name, price, and page URL.
+7. Contact Section: Form with Name, Phone, Email, and Message fields, basic spam protection (honeypot field), validation, and toast notifications on submission. Saves directly to the database and triggers an email alert to the admin if SMTP is configured.
+8. Footer: Studio contact info, physical location, social media links, quick navigation links, and copyright.
+
+Part 2: Admin Dashboard & Authentication
+
+Build a secure /admin portal protected by authentication.
+1. Authentication & 2FA:
+	• Admin login using NextAuth.js (Credentials provider) or custom JWT HTTP-only cookies.
+	• Mandatory Two-Factor Authentication (2FA) via Authenticator App (TOTP / QR code setup + 6-digit verification code on login).
+2. Content & Catalogue Management (CRUD):
+	• Catalogue Products: Create, Read, Update, Delete products (Name, Description, Price, Category, Image upload, In-Stock/Featured toggle).
+	• Portfolio & Hero Slides: CRUD management so the admin can update Hero carousel slides and Portfolio projects without touching code.
+3. Customer Inquiries (Inbox):
+	• View all contact form submissions with status toggles (Unread, Read, Contacted) and delete functionality.
+4. Quotes & Invoices Engine:
+	• Create, edit, and manage Quotes and Invoices with auto-generated sequential numbers (e.g., QT-1001, INV-1001).
+	• Fields: Client Name, Client Email, Client Phone (WhatsApp), Client Address, Issue Date, Due Date, Status (Draft, Sent, Paid, Overdue), Notes/Terms.
+	• Dynamic Line Items: Description, Quantity, Unit Price, Subtotal, plus configurable Tax/VAT (%) and Discount fields.
+	• One-click "Convert Quote to Invoice" button.
+5. Customizable PDF Generator:
+	• Generate downloadable, print-ready PDFs for Quotes and Invoices (using @react-pdf/renderer or jspdf).
+	• Admin can customize PDF branding in settings: upload studio logo, select accent color (default Gold/Black), set business address/PIN/tax details, and edit default payment terms/footer notes.
+6. Email & WhatsApp Forwarding:
+	• Email: Send the Quote/Invoice summary with the generated PDF attached directly to the client's email using the configured SMTP gateway.
+	• WhatsApp: One-click "Send via WhatsApp" button that opens wa.me pre-filled with the client's phone number, itemized summary, total amount, and a secure public link to view/download the PDF.
+7. Admin Settings (Mail Gateway & Studio Profile):
+	• UI form to configure and save SMTP settings in the database (SMTP Host, Port, Username, Password, Encryption TLS/SSL, Sender Name, Sender Email) with a "Send Test Email" button.
+	• UI to configure studio WhatsApp receiver number for main-page product orders.

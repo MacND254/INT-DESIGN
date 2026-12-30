@@ -59,6 +59,8 @@ export default async function HomePage() {
         instagramUrl={settings.instagramUrl}
         pinterestUrl={settings.pinterestUrl}
         linkedinUrl={settings.linkedinUrl}
+        tiktokUrl={settings.tiktokUrl}
+        facebookUrl={settings.facebookUrl}
       />
     </div>
   );

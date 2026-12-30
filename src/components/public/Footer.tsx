@@ -11,6 +11,8 @@ interface FooterProps {
   instagramUrl?: string;
   pinterestUrl?: string;
   linkedinUrl?: string;
+  tiktokUrl?: string;
+  facebookUrl?: string;
 }
 
 export function Footer({
@@ -22,6 +24,8 @@ export function Footer({
   instagramUrl,
   pinterestUrl,
   linkedinUrl,
+  tiktokUrl,
+  facebookUrl,
 }: FooterProps) {
   return (
     <footer className="bg-luxury-black text-white border-t border-luxury-gold/25">
@@ -59,17 +63,29 @@ export function Footer({
             Explore
           </h4>
           <div className="grid grid-cols-2 gap-2 text-neutral-300">
-            <a href="#services" className="hover:text-luxury-gold transition-colors">Services</a>
-            <a href="#about" className="hover:text-luxury-gold transition-colors">About Us</a>
-            <a href="#portfolio" className="hover:text-luxury-gold transition-colors">Portfolio</a>
-            <a href="#catalogue" className="hover:text-luxury-gold transition-colors">Catalogue</a>
-            <a href="#contact" className="hover:text-luxury-gold transition-colors">Contact</a>
+            <a href="/#services" className="hover:text-luxury-gold transition-colors">Services</a>
+            <a href="/#about" className="hover:text-luxury-gold transition-colors">About Us</a>
+            <a href="/#portfolio" className="hover:text-luxury-gold transition-colors">Portfolio</a>
+            <a href="/#catalogue" className="hover:text-luxury-gold transition-colors">Catalogue</a>
+            <a href="/#contact" className="hover:text-luxury-gold transition-colors">Contact</a>
             <Link href="/admin/login" className="hover:text-luxury-gold transition-colors">Studio Admin</Link>
+            <Link href="/terms" className="hover:text-luxury-gold transition-colors">Terms of Service</Link>
+            <Link href="/privacy" className="hover:text-luxury-gold transition-colors">Privacy Policy</Link>
           </div>
-          <div className="flex items-center gap-4 pt-3 text-xs uppercase tracking-wider text-neutral-400">
+          <div className="flex flex-wrap items-center gap-4 pt-3 text-xs uppercase tracking-wider text-neutral-400">
             {instagramUrl && (
               <a href={instagramUrl} target="_blank" rel="noreferrer" className="hover:text-luxury-gold">
                 Instagram
+              </a>
+            )}
+            {tiktokUrl && (
+              <a href={tiktokUrl} target="_blank" rel="noreferrer" className="hover:text-luxury-gold">
+                TikTok
+              </a>
+            )}
+            {facebookUrl && (
+              <a href={facebookUrl} target="_blank" rel="noreferrer" className="hover:text-luxury-gold">
+                Facebook
               </a>
             )}
             {pinterestUrl && (
@@ -86,8 +102,17 @@ export function Footer({
         </div>
       </div>
 
-      <div className="border-t border-white/10 py-5 text-center text-xs text-neutral-500">
-        © {new Date().getFullYear()} {studioName}. All rights reserved.
+      <div className="border-t border-white/10 py-5 px-4 text-center text-xs text-neutral-500 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
+        <span>© {new Date().getFullYear()} {studioName}. All rights reserved.</span>
+        <span className="hidden sm:inline">•</span>
+        <div className="flex items-center gap-4">
+          <Link href="/terms" className="hover:text-luxury-gold transition-colors">
+            Terms of Service
+          </Link>
+          <Link href="/privacy" className="hover:text-luxury-gold transition-colors">
+            Privacy Policy
+          </Link>
+        </div>
       </div>
     </footer>
   );

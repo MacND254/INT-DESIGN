@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { Menu, X } from 'lucide-react';
 
 interface NavbarProps {
@@ -9,11 +10,11 @@ interface NavbarProps {
 }
 
 const NAV_LINKS = [
-  { label: 'Services', href: '#services' },
-  { label: 'About', href: '#about' },
-  { label: 'Portfolio', href: '#portfolio' },
-  { label: 'Catalogue', href: '#catalogue' },
-  { label: 'Contact', href: '#contact' },
+  { label: 'Services', href: '/#services' },
+  { label: 'About', href: '/#about' },
+  { label: 'Portfolio', href: '/#portfolio' },
+  { label: 'Catalogue', href: '/#catalogue' },
+  { label: 'Contact', href: '/#contact' },
 ];
 
 export function Navbar({ studioName, logoUrl }: NavbarProps) {
@@ -23,7 +24,7 @@ export function Navbar({ studioName, logoUrl }: NavbarProps) {
     <header className="sticky top-0 z-40 w-full bg-luxury-black text-white border-b border-luxury-gold/30 shadow-md">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
         {/* Brand */}
-        <a href="#top" className="flex items-center gap-3 group">
+        <Link href="/" className="flex items-center gap-3 group">
           {logoUrl ? (
             <img
               src={logoUrl}
@@ -38,7 +39,7 @@ export function Navbar({ studioName, logoUrl }: NavbarProps) {
           <span className="font-serif text-xl sm:text-2xl font-semibold tracking-[0.14em] text-white group-hover:text-luxury-gold transition-colors">
             {studioName}
           </span>
-        </a>
+        </Link>
 
         {/* Desktop Nav */}
         <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-8">

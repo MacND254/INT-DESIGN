@@ -3,11 +3,15 @@
 import React, { useEffect, useState } from 'react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
-import { Loader2, Save, Send } from 'lucide-react';
+import { getThemePreset, hexToRgbChannels, THEME_PRESETS } from '@/lib/themes';
+import { Loader2, Palette, Save, Send, Share2 } from 'lucide-react';
 
 export default function AdminSettingsPage() {
   const [form, setForm] = useState<any>(null);
   const [smtpPassword, setSmtpPassword] = useState('');
+  const [tiktokAccessToken, setTiktokAccessToken] = useState('');
+  const [instagramAccessToken, setInstagramAccessToken] = useState('');
+  const [facebookAccessToken, setFacebookAccessToken] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testingEmail, setTestingEmail] = useState(false);
@@ -31,13 +35,35 @@ export default function AdminSettingsPage() {
         body: JSON.stringify({
           ...form,
           ...(smtpPassword ? { smtpPassword } : {}),
+          ...(tiktokAccessToken ? { tiktokAccessToken } : {}),
+          ...(instagramAccessToken ? { instagramAccessToken } : {}),
+          ...(facebookAccessToken ? { facebookAccessToken } : {}),
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to save settings.');
       setForm(data.item);
       setSmtpPassword('');
-      setNotice('Studio settings & Mail Gateway saved successfully.');
+      setTiktokAccessToken('');
+      setInstagramAccessToken('');
+      setFacebookAccessToken('');
+
+      const activeTheme = getThemePreset(data.item?.themePreset);
+      const root = document.documentElement;
+      root.style.setProperty('--luxury-black', activeTheme.colors.black);
+      root.style.setProperty('--luxury-gold', activeTheme.colors.gold);
+      root.style.setProperty('--luxury-gold-light', activeTheme.colors.goldLight);
+      root.style.setProperty('--luxury-gold-dark', activeTheme.colors.goldDark);
+      root.style.setProperty('--luxury-white', activeTheme.colors.white);
+      root.style.setProperty('--luxury-cream', activeTheme.colors.cream);
+      root.style.setProperty('--luxury-black-rgb', hexToRgbChannels(activeTheme.colors.black));
+      root.style.setProperty('--luxury-gold-rgb', hexToRgbChannels(activeTheme.colors.gold));
+      root.style.setProperty('--luxury-gold-light-rgb', hexToRgbChannels(activeTheme.colors.goldLight));
+      root.style.setProperty('--luxury-gold-dark-rgb', hexToRgbChannels(activeTheme.colors.goldDark));
+      root.style.setProperty('--luxury-white-rgb', hexToRgbChannels(activeTheme.colors.white));
+      root.style.setProperty('--luxury-cream-rgb', hexToRgbChannels(activeTheme.colors.cream));
+
+      setNotice('Studio settings, color theme, social links & Mail Gateway saved successfully.');
     } catch (err: any) {
       alert(err.message || 'Save failed.');
     } finally {
@@ -292,6 +318,199 @@ export default function AdminSettingsPage() {
             />
             <span>Use Implicit SSL/TLS (Port 465)</span>
           </label>
+        </section>
+
+        {/* Color Grading Theme */}
+        <section className="p-6 rounded-xl border border-neutral-800 bg-neutral-950 space-y-4">
+          <div className="flex items-center gap-2">
+            <Palette className="w-5 h-5 text-luxury-gold" />
+            <h2 className="font-serif text-xl font-bold text-luxury-gold">
+              Web App Color Grading Theme
+            </h2>
+          </div>
+          <p className="text-neutral-400">
+            Select the studio color grading palette applied across the public storefront and admin portal.
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {THEME_PRESETS.map((preset) => {
+              const isSelected = (form.themePreset || 'luxury-gold') === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => setForm({ ...form, themePreset: preset.id })}
+                  className={`text-left p-4 rounded-xl border transition ${
+                    isSelected
+                      ? 'border-luxury-gold bg-luxury-gold/10'
+                      : 'border-neutral-800 bg-luxury-black hover:border-neutral-600'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="font-semibold text-white">{preset.name}</span>
+                    <div className="flex items-center gap-1">
+                      <span
+                        className="w-4 h-4 rounded-full border border-white/20"
+                        style={{ backgroundColor: preset.colors.black }}
+                      />
+                      <span
+                        className="w-4 h-4 rounded-full border border-white/20"
+                        style={{ backgroundColor: preset.colors.gold }}
+                      />
+                      <span
+                        className="w-4 h-4 rounded-full border border-white/20"
+                        style={{ backgroundColor: preset.colors.cream }}
+                      />
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-neutral-400 leading-relaxed">
+                    {preset.description}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Business Social Media & Auto-Post */}
+        <section className="p-6 rounded-xl border border-neutral-800 bg-neutral-950 space-y-5">
+          <div className="flex items-center gap-2">
+            <Share2 className="w-5 h-5 text-luxury-gold" />
+            <h2 className="font-serif text-xl font-bold text-luxury-gold">
+              Business Social Media &amp; Auto-Post Adverts
+            </h2>
+          </div>
+          <p className="text-neutral-400">
+            Link your TikTok, Instagram, and Facebook business accounts. When a new product is listed in the catalogue, an advert post is automatically published to enabled platforms.
+          </p>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {/* TikTok */}
+            <div className="p-4 rounded-xl border border-neutral-800 bg-luxury-black space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-white text-sm">TikTok Business</span>
+                <label className="inline-flex items-center gap-1.5 text-[11px] text-luxury-gold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.tiktokAutoPost)}
+                    onChange={(e) => setForm({ ...form, tiktokAutoPost: e.target.checked })}
+                  />
+                  <span>Auto-Post</span>
+                </label>
+              </div>
+              <div>
+                <label className="block uppercase font-semibold text-neutral-400 mb-1">Profile URL</label>
+                <input
+                  value={form.tiktokUrl || ''}
+                  onChange={(e) => setForm({ ...form, tiktokUrl: e.target.value })}
+                  placeholder="https://tiktok.com/@aurelia"
+                  className="w-full px-3 py-2 rounded-lg border border-neutral-800 bg-neutral-950 text-white"
+                />
+              </div>
+              <div>
+                <label className="block uppercase font-semibold text-neutral-400 mb-1">
+                  TikTok Access Token {form.hasTiktokToken ? '(Linked)' : ''}
+                </label>
+                <input
+                  type="password"
+                  value={tiktokAccessToken}
+                  onChange={(e) => setTiktokAccessToken(e.target.value)}
+                  placeholder="Bearer token (leave blank to keep)"
+                  className="w-full px-3 py-2 rounded-lg border border-neutral-800 bg-neutral-950 text-white"
+                />
+              </div>
+            </div>
+
+            {/* Instagram */}
+            <div className="p-4 rounded-xl border border-neutral-800 bg-luxury-black space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-white text-sm">Instagram Business</span>
+                <label className="inline-flex items-center gap-1.5 text-[11px] text-luxury-gold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.instagramAutoPost)}
+                    onChange={(e) => setForm({ ...form, instagramAutoPost: e.target.checked })}
+                  />
+                  <span>Auto-Post</span>
+                </label>
+              </div>
+              <div>
+                <label className="block uppercase font-semibold text-neutral-400 mb-1">Profile URL</label>
+                <input
+                  value={form.instagramUrl || ''}
+                  onChange={(e) => setForm({ ...form, instagramUrl: e.target.value })}
+                  placeholder="https://instagram.com/aurelia"
+                  className="w-full px-3 py-2 rounded-lg border border-neutral-800 bg-neutral-950 text-white"
+                />
+              </div>
+              <div>
+                <label className="block uppercase font-semibold text-neutral-400 mb-1">IG Business Account ID</label>
+                <input
+                  value={form.instagramAccountId || ''}
+                  onChange={(e) => setForm({ ...form, instagramAccountId: e.target.value })}
+                  placeholder="17841400000000000"
+                  className="w-full px-3 py-2 rounded-lg border border-neutral-800 bg-neutral-950 text-white font-mono"
+                />
+              </div>
+              <div>
+                <label className="block uppercase font-semibold text-neutral-400 mb-1">
+                  Meta Graph Access Token {form.hasInstagramToken ? '(Linked)' : ''}
+                </label>
+                <input
+                  type="password"
+                  value={instagramAccessToken}
+                  onChange={(e) => setInstagramAccessToken(e.target.value)}
+                  placeholder="Access token (leave blank to keep)"
+                  className="w-full px-3 py-2 rounded-lg border border-neutral-800 bg-neutral-950 text-white"
+                />
+              </div>
+            </div>
+
+            {/* Facebook */}
+            <div className="p-4 rounded-xl border border-neutral-800 bg-luxury-black space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-white text-sm">Facebook Page</span>
+                <label className="inline-flex items-center gap-1.5 text-[11px] text-luxury-gold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.facebookAutoPost)}
+                    onChange={(e) => setForm({ ...form, facebookAutoPost: e.target.checked })}
+                  />
+                  <span>Auto-Post</span>
+                </label>
+              </div>
+              <div>
+                <label className="block uppercase font-semibold text-neutral-400 mb-1">Page URL</label>
+                <input
+                  value={form.facebookUrl || ''}
+                  onChange={(e) => setForm({ ...form, facebookUrl: e.target.value })}
+                  placeholder="https://facebook.com/aurelia"
+                  className="w-full px-3 py-2 rounded-lg border border-neutral-800 bg-neutral-950 text-white"
+                />
+              </div>
+              <div>
+                <label className="block uppercase font-semibold text-neutral-400 mb-1">Facebook Page ID</label>
+                <input
+                  value={form.facebookPageId || ''}
+                  onChange={(e) => setForm({ ...form, facebookPageId: e.target.value })}
+                  placeholder="100000000000000"
+                  className="w-full px-3 py-2 rounded-lg border border-neutral-800 bg-neutral-950 text-white font-mono"
+                />
+              </div>
+              <div>
+                <label className="block uppercase font-semibold text-neutral-400 mb-1">
+                  Page Access Token {form.hasFacebookToken ? '(Linked)' : ''}
+                </label>
+                <input
+                  type="password"
+                  value={facebookAccessToken}
+                  onChange={(e) => setFacebookAccessToken(e.target.value)}
+                  placeholder="Access token (leave blank to keep)"
+                  className="w-full px-3 py-2 rounded-lg border border-neutral-800 bg-neutral-950 text-white"
+                />
+              </div>
+            </div>
+          </div>
         </section>
 
         <div className="flex justify-end">

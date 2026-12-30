@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { AdminShell } from '@/components/admin/AdminShell';
-import { ImageUploadField } from '@/components/admin/ImageUploadField';
+import { MultiImageUploadField } from '@/components/admin/MultiImageUploadField';
 import { formatCurrency } from '@/lib/format';
 import { Plus, Edit2, Trash2, Loader2, X } from 'lucide-react';
 
@@ -15,6 +15,7 @@ interface Product {
   priceOnRequest: boolean;
   category: string;
   imageUrl: string;
+  imageUrls?: string[];
   inStock: boolean;
   isFeatured: boolean;
 }
@@ -27,6 +28,7 @@ const EMPTY_FORM = {
   priceOnRequest: false,
   category: 'Living Room',
   imageUrl: '',
+  imageUrls: [] as string[],
   inStock: true,
   isFeatured: false,
 };
@@ -39,6 +41,7 @@ export default function AdminCataloguePage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -64,6 +67,8 @@ export default function AdminCataloguePage() {
 
   const openEdit = (p: Product) => {
     setEditingId(p.id);
+    const urls =
+      p.imageUrls && p.imageUrls.length > 0 ? p.imageUrls : p.imageUrl ? [p.imageUrl] : [];
     setForm({
       name: p.name,
       description: p.description,
@@ -71,7 +76,8 @@ export default function AdminCataloguePage() {
       currency: p.currency || 'KES',
       priceOnRequest: p.priceOnRequest,
       category: p.category,
-      imageUrl: p.imageUrl,
+      imageUrl: urls[0] || p.imageUrl,
+      imageUrls: urls,
       inStock: p.inStock,
       isFeatured: p.isFeatured,
     });
@@ -83,16 +89,31 @@ export default function AdminCataloguePage() {
     e.preventDefault();
     setSaving(true);
     setError(null);
+    setNotice(null);
     try {
       const url = editingId ? `/api/admin/products/${editingId}` : '/api/admin/products';
       const method = editingId ? 'PATCH' : 'POST';
+      const payload = {
+        ...form,
+        imageUrl: form.imageUrls[0] || form.imageUrl,
+      };
       const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to save product.');
+      if (Array.isArray(data.socialResults) && data.socialResults.length > 0) {
+        const active = data.socialResults.filter((r: any) => r.status !== 'skipped');
+        if (active.length > 0) {
+          setNotice(
+            active
+              .map((r: any) => `${r.platform.toUpperCase()}: ${r.message}`)
+              .join(' | ')
+          );
+        }
+      }
       setModalOpen(false);
       await load();
     } catch (err: any) {
@@ -121,6 +142,12 @@ export default function AdminCataloguePage() {
         </button>
       </div>
 
+      {notice && (
+        <div className="mb-5 p-3 rounded-lg bg-emerald-950/60 border border-emerald-700/60 text-emerald-200 text-xs">
+          {notice}
+        </div>
+      )}
+
       {loading ? (
         <div className="py-20 flex justify-center">
           <Loader2 className="w-7 h-7 animate-spin text-luxury-gold" />
@@ -134,10 +161,19 @@ export default function AdminCataloguePage() {
             >
               <div>
                 <div className="aspect-[4/3] bg-white p-3 flex items-center justify-center relative">
-                  <img src={p.imageUrl} alt={p.name} className="max-h-full max-w-full object-contain" />
+                  <img
+                    src={(p.imageUrls && p.imageUrls[0]) || p.imageUrl}
+                    alt={p.name}
+                    className="max-h-full max-w-full object-contain"
+                  />
                   <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-luxury-black text-luxury-gold text-[10px] uppercase font-semibold">
                     {p.category}
                   </span>
+                  {p.imageUrls && p.imageUrls.length > 1 && (
+                    <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-luxury-black/85 text-white text-[10px] font-semibold">
+                      {p.imageUrls.length} photos
+                    </span>
+                  )}
                 </div>
                 <div className="p-4 space-y-1.5">
                   <h3 className="font-serif text-lg font-bold text-white">{p.name}</h3>
@@ -269,10 +305,12 @@ export default function AdminCataloguePage() {
                 />
               </div>
 
-              <ImageUploadField
-                label="Product Image *"
-                value={form.imageUrl}
-                onChange={(url) => setForm({ ...form, imageUrl: url })}
+              <MultiImageUploadField
+                label="Product Images *"
+                value={form.imageUrls}
+                onChange={(urls) =>
+                  setForm({ ...form, imageUrls: urls, imageUrl: urls[0] || '' })
+                }
                 enableCamera
                 autoRemoveBackground
               />

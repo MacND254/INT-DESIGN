@@ -14,7 +14,19 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     if (body.name !== undefined) data.name = String(body.name).trim();
     if (body.description !== undefined) data.description = String(body.description).trim();
     if (body.category !== undefined) data.category = String(body.category).trim();
-    if (body.imageUrl !== undefined) data.imageUrl = String(body.imageUrl).trim();
+    if (Array.isArray(body.imageUrls)) {
+      const cleaned = Array.from(
+        new Set(body.imageUrls.map((u: unknown) => String(u || '').trim()).filter(Boolean))
+      );
+      data.imageUrls = cleaned;
+      if (cleaned.length > 0) {
+        data.imageUrl = cleaned[0];
+      }
+    } else if (body.imageUrl !== undefined) {
+      const single = String(body.imageUrl).trim();
+      data.imageUrl = single;
+      if (single) data.imageUrls = [single];
+    }
     if (body.currency !== undefined) data.currency = String(body.currency).trim();
     if (body.inStock !== undefined) data.inStock = Boolean(body.inStock);
     if (body.isFeatured !== undefined) data.isFeatured = Boolean(body.isFeatured);

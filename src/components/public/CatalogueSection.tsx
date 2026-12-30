@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { MessageCircle } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, MessageCircle } from 'lucide-react';
 import { buildWhatsappProductUrl, formatCurrency } from '@/lib/format';
 
 export interface CatalogueProduct {
@@ -14,8 +14,144 @@ export interface CatalogueProduct {
   priceOnRequest: boolean;
   category: string;
   imageUrl: string;
+  imageUrls?: string[];
   inStock: boolean;
   isFeatured: boolean;
+}
+
+function ProductImageSlider({ product }: { product: CatalogueProduct }) {
+  const images = useMemo(() => {
+    const list = Array.isArray(product.imageUrls)
+      ? product.imageUrls.filter((u) => Boolean(u && u.trim()))
+      : [];
+    if (list.length > 0) return list;
+    return product.imageUrl ? [product.imageUrl] : [];
+  }, [product.imageUrl, product.imageUrls]);
+
+  const [index, setIndex] = useState(0);
+  const [tick, setTick] = useState(0);
+  const swipeStartX = useRef<number | null>(null);
+
+  useEffect(() => {
+    setIndex(0);
+  }, [images.length]);
+
+  useEffect(() => {
+    if (images.length <= 1) return;
+    const timer = setInterval(() => {
+      setIndex((prev) => (prev + 1) % images.length);
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [images.length, tick]);
+
+  const goPrev = () => {
+    if (images.length <= 1) return;
+    setIndex((prev) => (prev - 1 + images.length) % images.length);
+    setTick((t) => t + 1);
+  };
+
+  const goNext = () => {
+    if (images.length <= 1) return;
+    setIndex((prev) => (prev + 1) % images.length);
+    setTick((t) => t + 1);
+  };
+
+  const handleSwipeStart = (clientX: number) => {
+    swipeStartX.current = clientX;
+  };
+
+  const handleSwipeEnd = (clientX: number) => {
+    if (swipeStartX.current === null || images.length <= 1) return;
+    const delta = clientX - swipeStartX.current;
+    swipeStartX.current = null;
+    if (Math.abs(delta) < 35) return;
+    if (delta < 0) goNext();
+    else goPrev();
+  };
+
+  return (
+    <div
+      className="relative aspect-[4/3] w-full bg-white p-4 flex items-center justify-center overflow-hidden border-b border-neutral-100 select-none touch-pan-y"
+      onTouchStart={(e) => handleSwipeStart(e.touches[0].clientX)}
+      onTouchEnd={(e) => handleSwipeEnd(e.changedTouches[0].clientX)}
+      onPointerDown={(e) => {
+        if (e.pointerType === 'mouse') handleSwipeStart(e.clientX);
+      }}
+      onPointerUp={(e) => {
+        if (e.pointerType === 'mouse') handleSwipeEnd(e.clientX);
+      }}
+    >
+      {images.map((src, idx) => (
+        <img
+          key={`${product.id}-${idx}`}
+          src={src}
+          alt={`${product.name} (${idx + 1}/${images.length})`}
+          draggable={false}
+          className={`absolute inset-0 m-auto max-h-[85%] max-w-[88%] object-contain transition-all duration-500 ${
+            idx === index
+              ? 'opacity-100 scale-100 group-hover:scale-105'
+              : 'opacity-0 scale-95 pointer-events-none'
+          }`}
+          loading="lazy"
+        />
+      ))}
+
+      <span className="absolute top-3 left-3 z-10 px-2.5 py-1 rounded bg-luxury-black/85 text-luxury-gold text-[10px] uppercase tracking-widest font-semibold">
+        {product.category}
+      </span>
+
+      {!product.inStock && (
+        <span className="absolute top-3 right-3 z-10 px-2.5 py-1 rounded bg-neutral-800 text-white text-[10px] uppercase tracking-wider font-semibold">
+          Made to Order
+        </span>
+      )}
+
+      {images.length > 1 && (
+        <>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              goPrev();
+            }}
+            aria-label="Previous product image"
+            className="absolute left-2 top-1/2 -translate-y-1/2 z-10 p-1.5 rounded-full bg-luxury-black/65 hover:bg-luxury-black text-white opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              goNext();
+            }}
+            aria-label="Next product image"
+            className="absolute right-2 top-1/2 -translate-y-1/2 z-10 p-1.5 rounded-full bg-luxury-black/65 hover:bg-luxury-black text-white opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+
+          <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 bg-luxury-black/60 px-2 py-1 rounded-full">
+            {images.map((_, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIndex(idx);
+                  setTick((t) => t + 1);
+                }}
+                aria-label={`View image ${idx + 1}`}
+                className={`h-1.5 rounded-full transition-all ${
+                  idx === index ? 'w-4 bg-luxury-gold' : 'w-1.5 bg-white/60'
+                }`}
+              />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
 }
 
 export function CatalogueSection({
@@ -94,22 +230,7 @@ export function CatalogueSection({
                 className="group rounded-xl bg-white border border-neutral-200/90 overflow-hidden shadow-sm hover:shadow-xl hover:border-luxury-gold/60 transition-all flex flex-col justify-between"
               >
                 <div>
-                  <div className="relative aspect-[4/3] w-full bg-white p-4 flex items-center justify-center overflow-hidden border-b border-neutral-100">
-                    <img
-                      src={product.imageUrl}
-                      alt={product.name}
-                      className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-300"
-                      loading="lazy"
-                    />
-                    <span className="absolute top-3 left-3 px-2.5 py-1 rounded bg-luxury-black/85 text-luxury-gold text-[10px] uppercase tracking-widest font-semibold">
-                      {product.category}
-                    </span>
-                    {!product.inStock && (
-                      <span className="absolute top-3 right-3 px-2.5 py-1 rounded bg-neutral-800 text-white text-[10px] uppercase tracking-wider font-semibold">
-                        Made to Order
-                      </span>
-                    )}
-                  </div>
+                  <ProductImageSlider product={product} />
 
                   <div className="p-5">
                     <h3 className="font-serif text-xl font-bold text-luxury-black">

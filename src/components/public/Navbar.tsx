@@ -20,7 +20,7 @@ export function Navbar({ studioName, logoUrl }: NavbarProps) {
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-luxury-black/95 backdrop-blur-md border-b border-luxury-gold/20 text-white">
+    <header className="sticky top-0 z-40 w-full bg-luxury-black text-white border-b border-luxury-gold/30 shadow-md">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
         {/* Brand */}
         <a href="#top" className="flex items-center gap-3 group">
@@ -28,10 +28,10 @@ export function Navbar({ studioName, logoUrl }: NavbarProps) {
             <img
               src={logoUrl}
               alt={studioName}
-              className="h-10 w-10 object-contain rounded border border-luxury-gold/30 bg-white/5 p-0.5"
+              className="h-10 w-10 object-contain rounded border border-luxury-gold/40 bg-white/10 p-0.5"
             />
           ) : (
-            <div className="h-10 w-10 rounded border border-luxury-gold/60 flex items-center justify-center font-serif text-lg font-bold text-luxury-gold group-hover:bg-luxury-gold group-hover:text-luxury-black transition-colors">
+            <div className="h-10 w-10 rounded border border-luxury-gold/70 bg-luxury-gold/10 flex items-center justify-center font-serif text-lg font-bold text-luxury-gold group-hover:bg-luxury-gold group-hover:text-luxury-black transition-colors">
               {studioName.slice(0, 1)}
             </div>
           )}
@@ -46,7 +46,7 @@ export function Navbar({ studioName, logoUrl }: NavbarProps) {
             <a
               key={item.href}
               href={item.href}
-              className="text-xs uppercase tracking-[0.18em] text-neutral-300 hover:text-luxury-gold transition-colors font-medium"
+              className="text-xs uppercase tracking-[0.18em] text-white/90 hover:text-luxury-gold transition-colors font-semibold"
             >
               {item.label}
             </a>

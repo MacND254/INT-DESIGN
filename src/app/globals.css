@@ -5,6 +5,18 @@
 :root {
   --font-el-messiri: 'El Messiri', serif;
   --font-plus-jakarta: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --luxury-black: #0A0A0A;
+  --luxury-gold: #D4AF37;
+  --luxury-gold-light: #E6C968;
+  --luxury-gold-dark: #B38F22;
+  --luxury-white: #FFFFFF;
+  --luxury-cream: #F5F2EB;
+  --luxury-black-rgb: 10 10 10;
+  --luxury-gold-rgb: 212 175 55;
+  --luxury-gold-light-rgb: 230 201 104;
+  --luxury-gold-dark-rgb: 179 143 34;
+  --luxury-white-rgb: 255 255 255;
+  --luxury-cream-rgb: 245 242 235;
 }
 
 @layer base {
@@ -13,7 +25,7 @@
   }
 
   body {
-    background-color: #FFFFFF;
-    color: #0A0A0A;
+    background-color: var(--luxury-white);
+    color: var(--luxury-black);
   }
 }

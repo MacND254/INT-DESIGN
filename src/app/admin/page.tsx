@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import { AdminShell } from '@/components/admin/AdminShell';
+import { AdminQuickAppActions } from '@/components/admin/AdminQuickAppActions';
 import { Package, Images, Inbox, FileText, Settings } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -81,6 +82,7 @@ export default async function AdminOverviewPage() {
               <Settings className="w-4 h-4 text-luxury-gold" />
               <span>Configure SMTP &amp; PDF</span>
             </Link>
+            <AdminQuickAppActions />
           </div>
         </div>
 

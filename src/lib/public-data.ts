@@ -13,9 +13,12 @@ export interface PublicStudioData {
     address: string;
     currency: string;
     logoUrl: string;
+    themePreset: string;
     instagramUrl: string;
     pinterestUrl: string;
     linkedinUrl: string;
+    tiktokUrl: string;
+    facebookUrl: string;
   };
   slides: Array<{
     id: string;
@@ -41,6 +44,7 @@ export interface PublicStudioData {
     priceOnRequest: boolean;
     category: string;
     imageUrl: string;
+    imageUrls?: string[];
     inStock: boolean;
     isFeatured: boolean;
   }>;
@@ -60,9 +64,12 @@ const FALLBACK_DATA: PublicStudioData = {
     address: 'Riverside Drive, Westlands, Nairobi',
     currency: 'KES',
     logoUrl: '',
+    themePreset: 'luxury-gold',
     instagramUrl: 'https://instagram.com',
     pinterestUrl: 'https://pinterest.com',
     linkedinUrl: 'https://linkedin.com',
+    tiktokUrl: '',
+    facebookUrl: '',
   },
   slides: [
     {
@@ -298,9 +305,12 @@ export async function getPublicStudioData(): Promise<PublicStudioData> {
             address: settings.address,
             currency: settings.currency,
             logoUrl: settings.logoUrl,
+            themePreset: settings.themePreset || 'luxury-gold',
             instagramUrl: settings.instagramUrl,
             pinterestUrl: settings.pinterestUrl,
             linkedinUrl: settings.linkedinUrl,
+            tiktokUrl: settings.tiktokUrl || '',
+            facebookUrl: settings.facebookUrl || '',
           }
         : FALLBACK_DATA.settings,
       slides: slides.length > 0 ? slides : FALLBACK_DATA.slides,

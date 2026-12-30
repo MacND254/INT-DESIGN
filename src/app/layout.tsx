@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { PwaManager } from '@/components/PwaManager';
+import { prisma } from '@/lib/prisma';
+import { getThemePreset, hexToRgbChannels } from '@/lib/themes';
 import './globals.css';
 
 export const viewport: Viewport = {
@@ -33,13 +35,45 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+async function getActiveThemeVars(): Promise<React.CSSProperties> {
+  let themeId = 'luxury-gold';
+  try {
+    const settings = await prisma.studioSettings.findUnique({
+      where: { id: 'default' },
+      select: { themePreset: true },
+    });
+    if (settings?.themePreset) {
+      themeId = settings.themePreset;
+    }
+  } catch {
+    // Fallback to default luxury-gold theme if DB is unreachable during static build
+  }
+  const theme = getThemePreset(themeId);
+  return {
+    '--luxury-black': theme.colors.black,
+    '--luxury-gold': theme.colors.gold,
+    '--luxury-gold-light': theme.colors.goldLight,
+    '--luxury-gold-dark': theme.colors.goldDark,
+    '--luxury-white': theme.colors.white,
+    '--luxury-cream': theme.colors.cream,
+    '--luxury-black-rgb': hexToRgbChannels(theme.colors.black),
+    '--luxury-gold-rgb': hexToRgbChannels(theme.colors.gold),
+    '--luxury-gold-light-rgb': hexToRgbChannels(theme.colors.goldLight),
+    '--luxury-gold-dark-rgb': hexToRgbChannels(theme.colors.goldDark),
+    '--luxury-white-rgb': hexToRgbChannels(theme.colors.white),
+    '--luxury-cream-rgb': hexToRgbChannels(theme.colors.cream),
+  } as React.CSSProperties;
+}
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const themeVars = await getActiveThemeVars();
+
   return (
-    <html lang="en" className="scroll-smooth">
+    <html lang="en" className="scroll-smooth" style={themeVars}>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

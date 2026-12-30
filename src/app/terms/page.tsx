@@ -126,10 +126,19 @@ export default async function TermsOfServicePage() {
                   <li>
                     <strong>Payment Terms &amp; Anti-Fraud Protection:</strong> Unless otherwise agreed in
                     writing, bespoke commissions require a 50% commitment deposit upon order confirmation
-                    and 50% balance prior to delivery and installation. For your protection, payments must
-                    only be made to the verified Studio accounts listed on your official Studio Invoice.
-                    We will never request payments through unverified personal social media accounts or
-                    unsolicited direct messages.
+                    and 50% balance prior to delivery and installation. All applicable taxes (including
+                    Value Added Tax under the <strong>Value Added Tax Act, 2013</strong> where
+                    applicable) are itemized on official Quotations and Tax Invoices. For your
+                    protection, payments must only be made to the verified Studio accounts listed on your
+                    official Studio Invoice. We will never request payments through unverified personal
+                    social media accounts or unsolicited direct messages.
+                  </li>
+                  <li>
+                    <strong>Site Readiness &amp; Installation Access:</strong> Where installation is
+                    included, the Client must ensure safe, unobstructed site access, power availability,
+                    and disclosure of concealed plumbing, electrical conduits, or structural defects
+                    prior to drilling or mounting. The Client or authorized representative shall inspect
+                    and sign off on completed installation at handover.
                   </li>
                   <li>
                     <strong>Cancellations &amp; Refunds:</strong> In-stock standard items may be
@@ -214,6 +223,12 @@ export default async function TermsOfServicePage() {
                   with proof of ownership and the specific URL so we can investigate and remove or credit
                   it promptly.
                 </p>
+                <p>
+                  <strong>Client-Submitted Reference Materials:</strong> When you share room photos,
+                  architectural floorplans, or inspiration images with us via the contact form, email,
+                  WhatsApp, or social media DMs, you warrant that you own or have permission to share
+                  those materials for design consultation and quotation purposes.
+                </p>
               </section>
 
               <section className="space-y-3">
@@ -273,7 +288,20 @@ export default async function TermsOfServicePage() {
 
               <section className="space-y-3">
                 <h2 className="font-serif text-2xl font-bold text-luxury-black">
-                  10. Amendments &amp; Contact
+                  10. Severability, Waiver &amp; Entire Agreement
+                </h2>
+                <p>
+                  If any provision of these Terms is held invalid or unenforceable by a Kenyan court of
+                  competent jurisdiction, the remaining provisions shall continue in full force and
+                  effect. Failure by {settings.studioName} to enforce any right shall not constitute a
+                  waiver of that right. Clauses relating to intellectual property, payment obligations,
+                  warranty limitations, indemnity, and governing law survive termination.
+                </p>
+              </section>
+
+              <section className="space-y-3">
+                <h2 className="font-serif text-2xl font-bold text-luxury-black">
+                  11. Amendments &amp; Contact
                 </h2>
                 <p>
                   We may revise these Terms from time to time to reflect legal, operational, or social

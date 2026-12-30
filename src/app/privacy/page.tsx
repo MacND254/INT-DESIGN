@@ -197,6 +197,12 @@ export default async function PrivacyPolicyPage() {
                     inactivity timeouts, rate limiting, optional TOTP Two-Factor Authentication (2FA), and
                     AES encryption for stored gateway/social credentials.
                   </li>
+                  <li>
+                    <strong>Breach Notification (Section 43, DPA 2019):</strong> In the unlikely event
+                    of a personal data breach likely to result in real risk of harm, we will notify the
+                    Office of the Data Protection Commissioner (ODPC) within 72 hours of becoming aware
+                    and notify affected individuals promptly as required by Kenyan law.
+                  </li>
                 </ul>
               </section>
 
@@ -218,24 +224,54 @@ export default async function PrivacyPolicyPage() {
                   </li>
                 </ul>
                 <p>
-                  To exercise any of these rights, email{' '}
+                  To exercise any of these rights (including requesting permanent deletion of your inquiry
+                  or social interaction data for Meta/Facebook/Instagram/TikTok compliance), email{' '}
                   <a href={`mailto:${settings.contactEmail}`} className="text-luxury-gold-dark underline">
                     {settings.contactEmail}
                   </a>{' '}
-                  with the subject line <em>&ldquo;Data Subject Request&rdquo;</em>. We will respond
-                  within the statutory timelines prescribed under the Data Protection (General)
-                  Regulations, 2021.
+                  with the subject line <em>&ldquo;Data Subject / Deletion Request&rdquo;</em> and your
+                  identifying contact details (name, email, phone, or social handle). We will verify
+                  your identity and complete or respond to your request within 14 to 30 days as
+                  prescribed under the Data Protection (General) Regulations, 2021. You may also
+                  contact the <strong>Office of the Data Protection Commissioner (ODPC)</strong>,
+                  Britam Tower, Hospital Road, Upper Hill, Nairobi, or via{' '}
+                  <span className="font-mono text-xs">odpc.go.ke</span>.
                 </p>
               </section>
 
               <section className="space-y-3">
                 <h2 className="font-serif text-2xl font-bold text-luxury-black">
-                  8. Cookies &amp; Progressive Web App (PWA) Storage
+                  8. Cookies, Consent Management &amp; Automated Decision-Making
                 </h2>
                 <p>
-                  Public visitors can browse our portfolio and catalogue without tracking or advertising
-                  cookies. Our PWA service worker caches static app icons locally for fast loading.
-                  Essential cookies are used solely for Studio Admin authentication and security.
+                  We give you granular control over optional cookies and data collection through our
+                  Cookie &amp; Data Consent banner and the <strong>Cookie Preferences</strong> link in
+                  the website footer:
+                </p>
+                <ul className="list-disc pl-6 space-y-1.5">
+                  <li>
+                    <strong>Strictly Necessary Cookies (Always Active):</strong> Essential HTTP-only
+                    authentication cookies for Studio Admin sessions, security rate-limiting integrity,
+                    and storing your cookie consent preference (`aurelia_cookie_consent`).
+                  </li>
+                  <li>
+                    <strong>Functional &amp; Preferences (Opt-In):</strong> Remembers your preferred
+                    catalogue filters and convenience settings.
+                  </li>
+                  <li>
+                    <strong>Analytics &amp; Performance (Opt-In):</strong> Measures catalogue and room
+                    engagement only when you grant consent.
+                  </li>
+                  <li>
+                    <strong>Social Media &amp; Marketing (Opt-In):</strong> Tracks referral attribution
+                    from TikTok, Instagram, and Facebook product adverts only when you grant consent.
+                  </li>
+                </ul>
+                <p>
+                  <strong>Automated Decision-Making (Section 35, DPA 2019):</strong> {settings.studioName}{' '}
+                  does not subject users to decisions based solely on automated processing or profiling
+                  that produce legal or similarly significant effects. All quotations, design
+                  consultations, and orders are reviewed by our human studio team.
                 </p>
               </section>
 

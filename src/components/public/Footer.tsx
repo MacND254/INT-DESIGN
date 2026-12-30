@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { Mail, MapPin, Phone } from 'lucide-react';
+import { CookiePreferencesButton } from '@/components/public/CookiePreferencesButton';
 
 interface FooterProps {
   studioName: string;
@@ -112,6 +113,7 @@ export function Footer({
           <Link href="/privacy" className="hover:text-luxury-gold transition-colors">
             Privacy Policy
           </Link>
+          <CookiePreferencesButton className="hover:text-luxury-gold transition-colors" />
         </div>
       </div>
     </footer>

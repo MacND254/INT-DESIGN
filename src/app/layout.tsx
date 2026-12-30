@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { PwaManager } from '@/components/PwaManager';
+import { CookieConsentManager } from '@/components/CookieConsentManager';
 import { prisma } from '@/lib/prisma';
 import { getThemePreset, hexToRgbChannels } from '@/lib/themes';
 import './globals.css';
@@ -85,6 +86,7 @@ export default async function RootLayout({
       <body className="font-sans antialiased bg-white text-luxury-black selection:bg-luxury-gold/30 selection:text-luxury-black">
         {children}
         <PwaManager />
+        <CookieConsentManager />
       </body>
     </html>
   );

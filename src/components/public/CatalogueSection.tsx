@@ -3,6 +3,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, MessageCircle } from 'lucide-react';
 import { buildWhatsappProductUrl, formatCurrency } from '@/lib/format';
+import {
+  getFunctionalCategory,
+  setFunctionalCategory,
+  trackAnalyticsEvent,
+} from '@/lib/consent';
 
 export interface CatalogueProduct {
   id: string;
@@ -168,12 +173,34 @@ export function CatalogueSection({
 
   const [activeCategory, setActiveCategory] = useState('All');
 
+  useEffect(() => {
+    const saved = getFunctionalCategory();
+    if (saved && categories.includes(saved)) {
+      setActiveCategory(saved);
+    }
+  }, [categories]);
+
+  const handleSelectCategory = (cat: string) => {
+    setActiveCategory(cat);
+    setFunctionalCategory(cat);
+    trackAnalyticsEvent({
+      eventType: 'category_filter',
+      category: cat,
+    });
+  };
+
   const filtered = useMemo(() => {
     if (activeCategory === 'All') return products;
     return products.filter((p) => p.category === activeCategory);
   }, [products, activeCategory]);
 
   const handleOrderWhatsApp = (product: CatalogueProduct) => {
+    trackAnalyticsEvent({
+      eventType: 'whatsapp_click',
+      productId: product.id,
+      productName: product.name,
+      category: product.category,
+    });
     const pageUrl =
       typeof window !== 'undefined'
         ? `${window.location.origin}/#catalogue`
@@ -204,7 +231,7 @@ export function CatalogueSection({
               <button
                 key={cat}
                 type="button"
-                onClick={() => setActiveCategory(cat)}
+                onClick={() => handleSelectCategory(cat)}
                 className={`px-4 py-2 rounded-full text-xs uppercase tracking-widest font-semibold transition-all ${
                   activeCategory === cat
                     ? 'bg-luxury-black text-luxury-gold'

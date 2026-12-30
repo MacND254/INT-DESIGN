@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { PwaManager } from '@/components/PwaManager';
 import { CookieConsentManager } from '@/components/CookieConsentManager';
+import { AnalyticsTracker } from '@/components/AnalyticsTracker';
 import { prisma } from '@/lib/prisma';
 import { getThemePreset, hexToRgbChannels } from '@/lib/themes';
 import './globals.css';
@@ -87,6 +88,7 @@ export default async function RootLayout({
         {children}
         <PwaManager />
         <CookieConsentManager />
+        <AnalyticsTracker />
       </body>
     </html>
   );

@@ -3,19 +3,34 @@ import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { AdminQuickAppActions } from '@/components/admin/AdminQuickAppActions';
-import { Package, Images, Inbox, FileText, Settings } from 'lucide-react';
+import { Package, Images, Inbox, FileText, Settings, BarChart3 } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminOverviewPage() {
-  const [productsCount, portfolioCount, unreadInquiries, quotesCount, invoicesCount] =
-    await Promise.all([
-      prisma.product.count().catch(() => 0),
-      prisma.portfolioProject.count().catch(() => 0),
-      prisma.inquiry.count({ where: { status: 'UNREAD' } }).catch(() => 0),
-      prisma.quote.count().catch(() => 0),
-      prisma.invoice.count().catch(() => 0),
-    ]);
+  const [
+    productsCount,
+    portfolioCount,
+    unreadInquiries,
+    quotesCount,
+    invoicesCount,
+    pageViewsCount,
+    whatsappClicksCount,
+    socialReferralsCount,
+    consentTotalCount,
+    consentAnalyticsCount,
+  ] = await Promise.all([
+    prisma.product.count().catch(() => 0),
+    prisma.portfolioProject.count().catch(() => 0),
+    prisma.inquiry.count({ where: { status: 'UNREAD' } }).catch(() => 0),
+    prisma.quote.count().catch(() => 0),
+    prisma.invoice.count().catch(() => 0),
+    prisma.analyticsEvent.count({ where: { eventType: 'page_view' } }).catch(() => 0),
+    prisma.analyticsEvent.count({ where: { eventType: 'whatsapp_click' } }).catch(() => 0),
+    prisma.analyticsEvent.count({ where: { eventType: 'social_referral' } }).catch(() => 0),
+    prisma.consentAudit.count().catch(() => 0),
+    prisma.consentAudit.count({ where: { analytics: true } }).catch(() => 0),
+  ]);
 
   const cards = [
     { label: 'Catalogue Products', value: productsCount, href: '/admin/catalogue', icon: Package },
@@ -98,6 +113,54 @@ export default async function AdminOverviewPage() {
             >
               Manage Email, Password &amp; 2FA
             </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Consent-Gated Analytics & Privacy Insights */}
+      <div className="mt-6 p-6 rounded-xl border border-neutral-800 bg-neutral-950 space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <BarChart3 className="w-5 h-5 text-luxury-gold" />
+            <h2 className="font-serif text-xl font-bold text-luxury-gold">
+              Visitor Analytics &amp; Cookie Consent Insights
+            </h2>
+          </div>
+          <span className="text-[11px] text-neutral-400">
+            Collected strictly from consented visitors
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div className="p-4 rounded-lg border border-neutral-800 bg-luxury-black">
+            <div className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">
+              Consented Page Views
+            </div>
+            <div className="mt-1 font-serif text-2xl font-bold text-white">{pageViewsCount}</div>
+          </div>
+          <div className="p-4 rounded-lg border border-neutral-800 bg-luxury-black">
+            <div className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">
+              WhatsApp Order Clicks
+            </div>
+            <div className="mt-1 font-serif text-2xl font-bold text-white">
+              {whatsappClicksCount}
+            </div>
+          </div>
+          <div className="p-4 rounded-lg border border-neutral-800 bg-luxury-black">
+            <div className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">
+              Social Ad Referrals
+            </div>
+            <div className="mt-1 font-serif text-2xl font-bold text-white">
+              {socialReferralsCount}
+            </div>
+          </div>
+          <div className="p-4 rounded-lg border border-neutral-800 bg-luxury-black">
+            <div className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">
+              Analytics Opt-Ins
+            </div>
+            <div className="mt-1 font-serif text-2xl font-bold text-luxury-gold">
+              {consentAnalyticsCount} / {consentTotalCount}
+            </div>
           </div>
         </div>
       </div>

@@ -225,3 +225,32 @@ model StudioSettings {
 
   @@map("studio_settings")
 }
+
+model AnalyticsEvent {
+  id          String   @id @default(cuid())
+  visitorId   String?
+  eventType   String
+  path        String   @default("/")
+  productId   String?
+  productName String?
+  category    String?
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
+  createdAt   DateTime @default(now())
+
+  @@index([eventType])
+  @@index([createdAt])
+  @@map("analytics_events")
+}
+
+model ConsentAudit {
+  id         String   @id @default(cuid())
+  functional Boolean  @default(false)
+  analytics  Boolean  @default(false)
+  marketing  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("consent_audits")
+}

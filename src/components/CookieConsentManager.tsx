@@ -4,46 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Cookie, ShieldCheck, X } from 'lucide-react';
-
-export interface CookieConsentState {
-  necessary: true;
-  functional: boolean;
-  analytics: boolean;
-  marketing: boolean;
-  updatedAt: string;
-  version: number;
-}
-
-const CONSENT_STORAGE_KEY = 'aurelia_cookie_consent_v1';
-const CONSENT_COOKIE_NAME = 'aurelia_cookie_consent';
-const CONSENT_VERSION = 1;
-
-function writeConsentCookie(state: CookieConsentState) {
-  const encoded = encodeURIComponent(JSON.stringify(state));
-  const maxAge = 60 * 60 * 24 * 180; // 180 days
-  document.cookie = `${CONSENT_COOKIE_NAME}=${encoded}; path=/; max-age=${maxAge}; SameSite=Lax`;
-  localStorage.setItem(CONSENT_STORAGE_KEY, JSON.stringify(state));
-}
-
-function readStoredConsent(): CookieConsentState | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = localStorage.getItem(CONSENT_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (typeof parsed?.analytics !== 'boolean') return null;
-    return {
-      necessary: true,
-      functional: Boolean(parsed.functional),
-      analytics: Boolean(parsed.analytics),
-      marketing: Boolean(parsed.marketing),
-      updatedAt: String(parsed.updatedAt || new Date().toISOString()),
-      version: Number(parsed.version || CONSENT_VERSION),
-    };
-  } catch {
-    return null;
-  }
-}
+import { getCookieConsent, saveCookieConsent } from '@/lib/consent';
 
 export function openCookiePreferences() {
   if (typeof window !== 'undefined') {
@@ -61,7 +22,7 @@ export function CookieConsentManager() {
   const [marketing, setMarketing] = useState(false);
 
   useEffect(() => {
-    const existing = readStoredConsent();
+    const existing = getCookieConsent();
     if (!existing) {
       setShowBanner(true);
     } else {
@@ -71,7 +32,7 @@ export function CookieConsentManager() {
     }
 
     const handleOpen = () => {
-      const latest = readStoredConsent();
+      const latest = getCookieConsent();
       if (latest) {
         setFunctional(latest.functional);
         setAnalytics(latest.analytics);
@@ -91,15 +52,7 @@ export function CookieConsentManager() {
     analytics: boolean;
     marketing: boolean;
   }) => {
-    const next: CookieConsentState = {
-      necessary: true,
-      functional: prefs.functional,
-      analytics: prefs.analytics,
-      marketing: prefs.marketing,
-      updatedAt: new Date().toISOString(),
-      version: CONSENT_VERSION,
-    };
-    writeConsentCookie(next);
+    const next = saveCookieConsent(prefs);
     setFunctional(next.functional);
     setAnalytics(next.analytics);
     setMarketing(next.marketing);

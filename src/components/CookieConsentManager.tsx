@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { Cookie, ShieldCheck, X } from 'lucide-react';
 
 export interface CookieConsentState {
@@ -51,6 +52,8 @@ export function openCookiePreferences() {
 }
 
 export function CookieConsentManager() {
+  const pathname = usePathname();
+  const isAdminRoute = pathname?.startsWith('/admin') ?? false;
   const [showBanner, setShowBanner] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [functional, setFunctional] = useState(false);
@@ -104,58 +107,54 @@ export function CookieConsentManager() {
     setModalOpen(false);
   };
 
+  if (isAdminRoute) {
+    return null;
+  }
+
   return (
     <>
       {showBanner && !modalOpen && (
         <div
           role="dialog"
-          aria-label="Cookie and Data Consent"
-          className="fixed bottom-4 left-4 right-4 sm:left-6 sm:right-auto sm:max-w-md z-50 rounded-2xl border border-luxury-gold/40 bg-luxury-black text-white p-5 shadow-2xl"
+          aria-label="Cookie Consent"
+          className="fixed bottom-3 left-3 right-3 sm:left-4 sm:right-auto sm:max-w-xs z-40 rounded-xl border border-luxury-gold/35 bg-luxury-black/95 text-white px-3.5 py-2.5 shadow-xl"
         >
-          <div className="flex items-start gap-3">
-            <Cookie className="w-5 h-5 text-luxury-gold shrink-0 mt-0.5" />
-            <div className="space-y-2 text-xs">
-              <div className="font-serif text-base font-bold text-luxury-gold">
-                Your Privacy &amp; Cookie Choices
-              </div>
-              <p className="text-neutral-300 leading-relaxed">
-                We use essential cookies to keep this site secure and ask for your consent before
-                enabling functional, analytics, or social media (TikTok, Instagram, Facebook) data
-                collection. Read our{' '}
-                <Link href="/privacy" className="text-luxury-gold underline">
-                  Privacy Policy
-                </Link>
-                .
-              </p>
+          <div className="flex items-center gap-2 text-[11px] text-neutral-200 leading-snug">
+            <Cookie className="w-3.5 h-3.5 text-luxury-gold shrink-0" />
+            <span>
+              We use cookies for security &amp; optional analytics/social.{' '}
+              <Link href="/privacy" className="text-luxury-gold underline">
+                Privacy
+              </Link>
+            </span>
+          </div>
 
-              <div className="flex flex-wrap gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    savePreferences({ functional: true, analytics: true, marketing: true })
-                  }
-                  className="px-3.5 py-2 rounded-lg bg-luxury-gold hover:bg-luxury-gold-light text-luxury-black font-semibold uppercase tracking-wider text-[11px] transition"
-                >
-                  Accept All
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    savePreferences({ functional: false, analytics: false, marketing: false })
-                  }
-                  className="px-3.5 py-2 rounded-lg border border-neutral-700 hover:border-neutral-500 text-neutral-200 font-semibold uppercase tracking-wider text-[11px] transition"
-                >
-                  Reject Non-Essential
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(true)}
-                  className="px-3.5 py-2 rounded-lg border border-luxury-gold/50 text-luxury-gold hover:bg-luxury-gold/10 font-semibold uppercase tracking-wider text-[11px] transition"
-                >
-                  Customize
-                </button>
-              </div>
-            </div>
+          <div className="flex items-center gap-1.5 mt-2">
+            <button
+              type="button"
+              onClick={() =>
+                savePreferences({ functional: true, analytics: true, marketing: true })
+              }
+              className="px-2.5 py-1 rounded bg-luxury-gold hover:bg-luxury-gold-light text-luxury-black font-semibold text-[10px] uppercase tracking-wider transition"
+            >
+              Accept
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                savePreferences({ functional: false, analytics: false, marketing: false })
+              }
+              className="px-2.5 py-1 rounded border border-neutral-700 hover:border-neutral-500 text-neutral-200 font-semibold text-[10px] uppercase tracking-wider transition"
+            >
+              Reject
+            </button>
+            <button
+              type="button"
+              onClick={() => setModalOpen(true)}
+              className="px-2.5 py-1 rounded border border-luxury-gold/40 text-luxury-gold hover:bg-luxury-gold/10 font-semibold text-[10px] uppercase tracking-wider transition"
+            >
+              Manage
+            </button>
           </div>
         </div>
       )}

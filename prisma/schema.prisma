@@ -27,11 +27,72 @@ model AdminUser {
   passwordHash     String
   totpSecret       String?
   twoFactorEnabled Boolean  @default(false)
+  recoveryCodes    String[] @default([])
   activeSessionId  String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
+  sessions            AdminSession[]
+  passwordResetTokens PasswordResetToken[]
+
   @@map("admin_users")
+}
+
+model AdminSession {
+  id           String    @id @default(cuid())
+  userId       String
+  ipAddress    String?
+  userAgent    String?
+  lastActiveAt DateTime  @default(now())
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  user AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("admin_sessions")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+model RateLimitRecord {
+  key     String   @id
+  count   Int      @default(1)
+  resetAt DateTime
+
+  @@index([resetAt])
+  @@map("rate_limit_records")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorEmail String?
+  action     String
+  targetType String?
+  targetId   String?
+  ipAddress  String?
+  userAgent  String?
+  metadata   String?
+  createdAt  DateTime @default(now())
+
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
 }
 
 model HeroSlide {
@@ -106,10 +167,12 @@ model DocumentSequence {
 }
 
 model Quote {
-  id                 String         @id @default(cuid())
-  quoteNumber        String         @unique
-  publicToken        String         @unique @default(cuid())
-  clientName         String
+  id                   String         @id @default(cuid())
+  quoteNumber          String         @unique
+  publicToken          String         @unique @default(cuid())
+  publicTokenExpiresAt DateTime?
+  publicTokenRevoked   Boolean        @default(false)
+  clientName           String
   clientEmail        String?
   clientPhone        String?
   clientAddress      String?
@@ -145,10 +208,12 @@ model QuoteItem {
 }
 
 model Invoice {
-  id            String         @id @default(cuid())
-  invoiceNumber String         @unique
-  publicToken   String         @unique @default(cuid())
-  sourceQuoteId String?
+  id                   String         @id @default(cuid())
+  invoiceNumber        String         @unique
+  publicToken          String         @unique @default(cuid())
+  publicTokenExpiresAt DateTime?
+  publicTokenRevoked   Boolean        @default(false)
+  sourceQuoteId        String?
   clientName    String
   clientEmail   String?
   clientPhone   String?

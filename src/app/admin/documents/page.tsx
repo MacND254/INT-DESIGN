@@ -14,6 +14,8 @@ import {
   ArrowRightLeft,
   Loader2,
   X,
+  Link2Off,
+  RefreshCw,
 } from 'lucide-react';
 
 interface DocItem {
@@ -27,6 +29,8 @@ interface StudioDoc {
   quoteNumber?: string;
   invoiceNumber?: string;
   publicToken: string;
+  publicTokenRevoked?: boolean;
+  publicTokenExpiresAt?: string | null;
   clientName: string;
   clientEmail?: string | null;
   clientPhone?: string | null;
@@ -206,6 +210,29 @@ export default function AdminDocumentsPage() {
     }
   };
 
+  const handleUpdatePublicLink = async (
+    doc: StudioDoc,
+    patch: {
+      publicTokenRevoked?: boolean;
+      expiryDays?: number;
+      regeneratePublicToken?: boolean;
+    }
+  ) => {
+    const base = tab === 'quotes' ? '/api/admin/quotes' : '/api/admin/invoices';
+    try {
+      const res = await fetch(`${base}/${doc.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      if (!res.ok) throw new Error('Failed to update document link.');
+      setActionMsg('Updated public PDF link settings.');
+      await loadAll();
+    } catch (err: any) {
+      alert(err.message || 'Failed to update link.');
+    }
+  };
+
   const handleSendWhatsApp = (doc: StudioDoc) => {
     const type = tab === 'quotes' ? 'quote' : 'invoice';
     const docNum = doc.quoteNumber || doc.invoiceNumber || '';
@@ -340,6 +367,24 @@ export default function AdminDocumentsPage() {
                       <span className="px-2 py-0.5 rounded bg-neutral-800 text-[10px] uppercase font-bold text-neutral-200">
                         {doc.status}
                       </span>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
+                        {doc.publicTokenRevoked ? (
+                          <span className="px-1.5 py-0.5 rounded bg-red-950 text-red-300 border border-red-800/60">
+                            Link Revoked
+                          </span>
+                        ) : doc.publicTokenExpiresAt &&
+                          new Date(doc.publicTokenExpiresAt) < new Date() ? (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800/60">
+                            Link Expired
+                          </span>
+                        ) : (
+                          <span className="text-emerald-400">
+                            {doc.publicTokenExpiresAt
+                              ? `Expires ${formatShortDate(doc.publicTokenExpiresAt)}`
+                              : 'Link Active'}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="p-4 text-right font-mono font-bold text-white whitespace-nowrap">
                       {formatCurrency(docTotals.total, currency)}
@@ -388,6 +433,35 @@ export default function AdminDocumentsPage() {
                           title="Send via WhatsApp"
                         >
                           <MessageCircle className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleUpdatePublicLink(doc, {
+                              publicTokenRevoked: !doc.publicTokenRevoked,
+                            })
+                          }
+                          className={`p-1.5 rounded border border-neutral-800 ${
+                            doc.publicTokenRevoked
+                              ? 'text-emerald-400 hover:border-emerald-500'
+                              : 'text-amber-300 hover:border-amber-500'
+                          }`}
+                          title={doc.publicTokenRevoked ? 'Restore Public PDF Link' : 'Revoke Public PDF Link'}
+                        >
+                          <Link2Off className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleUpdatePublicLink(doc, {
+                              regeneratePublicToken: true,
+                              expiryDays: 30,
+                            })
+                          }
+                          className="p-1.5 rounded border border-neutral-800 hover:border-luxury-gold text-neutral-300 hover:text-luxury-gold"
+                          title="Rotate PDF Link & Set 30-Day Expiry"
+                        >
+                          <RefreshCw className="w-4 h-4" />
                         </button>
                         <button
                           type="button"

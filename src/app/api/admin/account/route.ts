@@ -7,6 +7,7 @@ import {
   SESSION_COOKIE_NAME,
   SESSION_MAX_AGE_SECONDS,
 } from '@/lib/auth';
+import { recordAuditLog } from '@/lib/audit';
 
 export async function GET() {
   const auth = await requireAdminApi();
@@ -19,6 +20,7 @@ export async function GET() {
       email: true,
       name: true,
       twoFactorEnabled: true,
+      recoveryCodes: true,
       updatedAt: true,
     },
   });
@@ -27,7 +29,16 @@ export async function GET() {
     return NextResponse.json({ error: 'Admin account not found.' }, { status: 404 });
   }
 
-  return NextResponse.json({ user });
+  return NextResponse.json({
+    user: {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      twoFactorEnabled: user.twoFactorEnabled,
+      recoveryCodesRemaining: user.recoveryCodes.length,
+      updatedAt: user.updatedAt,
+    },
+  });
 }
 
 export async function PATCH(req: Request) {
@@ -59,12 +70,14 @@ export async function PATCH(req: Request) {
     }
 
     const data: Record<string, unknown> = {};
+    const changedFields: string[] = [];
 
-    if (newName !== undefined) {
+    if (newName !== undefined && newName !== user.name) {
       if (newName.length < 2) {
         return NextResponse.json({ error: 'Name must be at least 2 characters.' }, { status: 400 });
       }
       data.name = newName;
+      changedFields.push('name');
     }
 
     if (newEmail !== undefined && newEmail !== user.email) {
@@ -76,6 +89,7 @@ export async function PATCH(req: Request) {
         return NextResponse.json({ error: 'That email address is already in use.' }, { status: 409 });
       }
       data.email = newEmail;
+      changedFields.push('email');
     }
 
     if (newPassword !== undefined && newPassword.length > 0) {
@@ -86,6 +100,7 @@ export async function PATCH(req: Request) {
         );
       }
       data.passwordHash = await bcrypt.hash(newPassword, 12);
+      changedFields.push('password');
     }
 
     if (Object.keys(data).length === 0) {
@@ -100,18 +115,38 @@ export async function PATCH(req: Request) {
         email: true,
         name: true,
         twoFactorEnabled: true,
+        recoveryCodes: true,
       },
     });
 
-    const { token: refreshedToken } = await createAdminSession({
-      id: updated.id,
-      email: updated.email,
-      name: updated.name,
+    const { token: refreshedToken } = await createAdminSession(
+      {
+        id: updated.id,
+        email: updated.email,
+        name: updated.name,
+      },
+      req
+    );
+
+    await recordAuditLog({
+      actorId: updated.id,
+      actorEmail: updated.email,
+      action: 'CREDENTIALS_UPDATED',
+      targetType: 'AdminUser',
+      targetId: updated.id,
+      req,
+      metadata: { changedFields },
     });
 
     const res = NextResponse.json({
       success: true,
-      user: updated,
+      user: {
+        id: updated.id,
+        email: updated.email,
+        name: updated.name,
+        twoFactorEnabled: updated.twoFactorEnabled,
+        recoveryCodesRemaining: updated.recoveryCodes.length,
+      },
       message: 'Account credentials updated successfully.',
     });
 

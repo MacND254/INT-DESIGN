@@ -1,20 +1,14 @@
-interface RateLimitEntry {
-  count: number;
-  resetAt: number;
-}
+import { prisma } from './prisma';
 
-const store = new Map<string, RateLimitEntry>();
-let lastCleanup = Date.now();
-const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
+let lastCleanupAt = 0;
+const CLEANUP_INTERVAL_MS = 10 * 60 * 1000;
 
-function cleanupExpired(now: number) {
-  if (now - lastCleanup < CLEANUP_INTERVAL_MS) return;
-  lastCleanup = now;
-  store.forEach((entry, key) => {
-    if (entry.resetAt <= now) {
-      store.delete(key);
-    }
-  });
+async function cleanupExpiredRecords(now: Date) {
+  if (now.getTime() - lastCleanupAt < CLEANUP_INTERVAL_MS) return;
+  lastCleanupAt = now.getTime();
+  await prisma.rateLimitRecord.deleteMany({
+    where: { resetAt: { lte: now } },
+  }).catch(() => {});
 }
 
 export function getClientIp(req: Request): string {
@@ -28,15 +22,15 @@ export function getClientIp(req: Request): string {
   return 'unknown';
 }
 
-export function checkRateLimit(
+export async function checkRateLimit(
   key: string,
   maxAttempts: number,
   windowMs: number
-): { allowed: boolean; remaining: number; retryAfterSeconds: number } {
-  const now = Date.now();
-  cleanupExpired(now);
+): Promise<{ allowed: boolean; remaining: number; retryAfterSeconds: number }> {
+  const now = new Date();
+  void cleanupExpiredRecords(now);
 
-  const entry = store.get(key);
+  const entry = await prisma.rateLimitRecord.findUnique({ where: { key } });
   if (!entry || entry.resetAt <= now) {
     return {
       allowed: true,
@@ -46,7 +40,10 @@ export function checkRateLimit(
   }
 
   const remaining = Math.max(0, maxAttempts - entry.count);
-  const retryAfterSeconds = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+  const retryAfterSeconds = Math.max(
+    1,
+    Math.ceil((entry.resetAt.getTime() - now.getTime()) / 1000)
+  );
 
   return {
     allowed: entry.count < maxAttempts,
@@ -55,18 +52,29 @@ export function checkRateLimit(
   };
 }
 
-export function recordRateLimitAttempt(key: string, windowMs: number): void {
-  const now = Date.now();
-  const entry = store.get(key);
-  if (!entry || entry.resetAt <= now) {
-    store.set(key, { count: 1, resetAt: now + windowMs });
-    return;
-  }
-  entry.count += 1;
+export async function recordRateLimitAttempt(key: string, windowMs: number): Promise<void> {
+  const now = new Date();
+  const nextResetAt = new Date(now.getTime() + windowMs);
+
+  await prisma.$transaction(async (tx) => {
+    const existing = await tx.rateLimitRecord.findUnique({ where: { key } });
+    if (!existing || existing.resetAt <= now) {
+      await tx.rateLimitRecord.upsert({
+        where: { key },
+        create: { key, count: 1, resetAt: nextResetAt },
+        update: { count: 1, resetAt: nextResetAt },
+      });
+    } else {
+      await tx.rateLimitRecord.update({
+        where: { key },
+        data: { count: { increment: 1 } },
+      });
+    }
+  });
 }
 
-export function resetRateLimit(key: string): void {
-  store.delete(key);
+export async function resetRateLimit(key: string): Promise<void> {
+  await prisma.rateLimitRecord.deleteMany({ where: { key } }).catch(() => {});
 }
 
 export function formatRetryAfter(seconds: number): string {

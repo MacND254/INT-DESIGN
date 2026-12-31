@@ -1,6 +1,8 @@
+import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdminApi } from '@/lib/auth';
+import { recordAuditLog } from '@/lib/audit';
 
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
   const auth = await requireAdminApi();
@@ -9,6 +11,15 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   try {
     const body = await req.json();
     const items = Array.isArray(body.items) ? body.items : null;
+
+    let expiresAtUpdate: Date | null | undefined = undefined;
+    if (body.publicTokenExpiresAt !== undefined) {
+      expiresAtUpdate = body.publicTokenExpiresAt ? new Date(body.publicTokenExpiresAt) : null;
+    } else if (body.expiryDays !== undefined) {
+      const days = Number(body.expiryDays);
+      expiresAtUpdate =
+        days > 0 ? new Date(Date.now() + days * 24 * 60 * 60 * 1000) : null;
+    }
 
     const updated = await prisma.$transaction(async (tx) => {
       if (items) {
@@ -29,6 +40,14 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
           ...(body.discount !== undefined && { discount: Number(body.discount) }),
           ...(body.notes !== undefined && { notes: body.notes ? String(body.notes) : null }),
           ...(body.terms !== undefined && { terms: body.terms ? String(body.terms) : null }),
+          ...(body.publicTokenRevoked !== undefined && {
+            publicTokenRevoked: Boolean(body.publicTokenRevoked),
+          }),
+          ...(expiresAtUpdate !== undefined && { publicTokenExpiresAt: expiresAtUpdate }),
+          ...(body.regeneratePublicToken === true && {
+            publicToken: crypto.randomBytes(18).toString('hex'),
+            publicTokenRevoked: false,
+          }),
           ...(items && {
             items: {
               create: items.map((item: any, idx: number) => ({
@@ -43,6 +62,27 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
         include: { items: { orderBy: { displayOrder: 'asc' } } },
       });
     });
+
+    if (
+      body.publicTokenRevoked !== undefined ||
+      expiresAtUpdate !== undefined ||
+      body.regeneratePublicToken === true
+    ) {
+      await recordAuditLog({
+        actorId: auth.session.sub,
+        actorEmail: auth.session.email,
+        action: 'DOC_LINK_UPDATED',
+        targetType: 'Invoice',
+        targetId: updated.id,
+        req,
+        metadata: {
+          docNumber: updated.invoiceNumber,
+          publicTokenRevoked: updated.publicTokenRevoked,
+          publicTokenExpiresAt: updated.publicTokenExpiresAt,
+          regenerated: Boolean(body.regeneratePublicToken),
+        },
+      });
+    }
 
     return NextResponse.json({ item: updated });
   } catch (err) {

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
+import bcrypt from 'bcryptjs';
 import { authenticator } from 'otplib';
 import { prisma } from '@/lib/prisma';
-import { decryptSecret } from '@/lib/crypto';
 import {
   createAdminSession,
   getPending2FASession,
@@ -16,6 +16,8 @@ import {
   recordRateLimitAttempt,
   resetRateLimit,
 } from '@/lib/rate-limit';
+import { decryptSecret, encryptSecret, isEncryptedSecret } from '@/lib/crypto';
+import { recordAuditLog } from '@/lib/audit';
 
 const VERIFY_2FA_MAX_ATTEMPTS = 5;
 const VERIFY_2FA_WINDOW_MS = 10 * 60 * 1000;
@@ -32,10 +34,19 @@ export async function POST(req: Request) {
     }
 
     const rateKey = `2fa:${ip}:${pending.sub}`;
-    const limit = checkRateLimit(rateKey, VERIFY_2FA_MAX_ATTEMPTS, VERIFY_2FA_WINDOW_MS);
+    const limit = await checkRateLimit(rateKey, VERIFY_2FA_MAX_ATTEMPTS, VERIFY_2FA_WINDOW_MS);
     if (!limit.allowed) {
+      await recordAuditLog({
+        actorId: pending.sub,
+        actorEmail: pending.email,
+        action: '2FA_FAILED',
+        req,
+        metadata: { reason: 'rate_limited', retryAfterSeconds: limit.retryAfterSeconds },
+      });
       return NextResponse.json(
-        { error: `Too many verification attempts. Please try again in ${formatRetryAfter(limit.retryAfterSeconds)}.` },
+        {
+          error: `Too many verification attempts. Please try again in ${formatRetryAfter(limit.retryAfterSeconds)}.`,
+        },
         {
           status: 429,
           headers: { 'Retry-After': String(limit.retryAfterSeconds) },
@@ -44,26 +55,69 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const code = String(body.code || '').replace(/\s+/g, '');
-    if (!/^\d{6}$/.test(code)) {
-      return NextResponse.json({ error: 'Please enter a valid 6-digit authenticator code.' }, { status: 400 });
-    }
+    const rawInput = String(body.code || '').trim();
+    const numericCode = rawInput.replace(/\s+/g, '');
 
     const user = await prisma.adminUser.findUnique({ where: { id: pending.sub } });
     if (!user || !user.totpSecret) {
       return NextResponse.json({ error: '2FA is not configured for this account.' }, { status: 400 });
     }
 
-    const totpSecret = user.totpSecret.includes(':')
-      ? decryptSecret(user.totpSecret)
-      : user.totpSecret;
-    const isValid = authenticator.verify({ token: code, secret: totpSecret });
-    if (!isValid) {
-      recordRateLimitAttempt(rateKey, VERIFY_2FA_WINDOW_MS);
-      return NextResponse.json({ error: 'Invalid authenticator code. Please try again.' }, { status: 401 });
+    let verified = false;
+    let usedRecoveryCode = false;
+
+    if (/^\d{6}$/.test(numericCode)) {
+      const secretIsEncrypted = isEncryptedSecret(user.totpSecret);
+      const totpSecret = secretIsEncrypted ? decryptSecret(user.totpSecret) : user.totpSecret;
+      if (!totpSecret) {
+        return NextResponse.json({ error: 'Unable to decrypt 2FA configuration.' }, { status: 500 });
+      }
+
+      verified = authenticator.verify({ token: numericCode, secret: totpSecret });
+
+      // Automatically upgrade any legacy plaintext TOTP secret to encrypted storage
+      if (verified && !secretIsEncrypted) {
+        await prisma.adminUser.update({
+          where: { id: user.id },
+          data: { totpSecret: encryptSecret(totpSecret) },
+        });
+      }
+    } else {
+      // Check one-time recovery codes (e.g. XXXX-XXXX)
+      const normalizedRecovery = rawInput.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (normalizedRecovery.length >= 8 && user.recoveryCodes.length > 0) {
+        for (let i = 0; i < user.recoveryCodes.length; i++) {
+          const matches = await bcrypt.compare(normalizedRecovery, user.recoveryCodes[i]);
+          if (matches) {
+            verified = true;
+            usedRecoveryCode = true;
+            const remaining = user.recoveryCodes.filter((_, idx) => idx !== i);
+            await prisma.adminUser.update({
+              where: { id: user.id },
+              data: { recoveryCodes: remaining },
+            });
+            break;
+          }
+        }
+      }
     }
 
-    resetRateLimit(rateKey);
+    if (!verified) {
+      await recordRateLimitAttempt(rateKey, VERIFY_2FA_WINDOW_MS);
+      await recordAuditLog({
+        actorId: user.id,
+        actorEmail: user.email,
+        action: '2FA_FAILED',
+        req,
+        metadata: { reason: 'invalid_code' },
+      });
+      return NextResponse.json(
+        { error: 'Invalid authenticator or recovery code. Please try again.' },
+        { status: 401 }
+      );
+    }
+
+    await resetRateLimit(rateKey);
 
     if (!user.twoFactorEnabled) {
       await prisma.adminUser.update({
@@ -72,14 +126,27 @@ export async function POST(req: Request) {
       });
     }
 
-    const { token: sessionToken } = await createAdminSession({
-      id: user.id,
-      email: user.email,
-      name: user.name,
+    const { token: sessionToken, sid } = await createAdminSession(
+      {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+      },
+      req
+    );
+
+    await recordAuditLog({
+      actorId: user.id,
+      actorEmail: user.email,
+      action: usedRecoveryCode ? '2FA_RECOVERY_USED' : '2FA_SUCCESS',
+      targetType: 'AdminSession',
+      targetId: sid,
+      req,
     });
 
     const res = NextResponse.json({
       success: true,
+      usedRecoveryCode,
       user: { id: user.id, email: user.email, name: user.name },
     });
 

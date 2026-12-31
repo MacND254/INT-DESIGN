@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { authenticator } from 'otplib';
 import { prisma } from '@/lib/prisma';
+import { decryptSecret } from '@/lib/crypto';
 import {
   createAdminSession,
   getPending2FASession,
@@ -53,7 +54,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: '2FA is not configured for this account.' }, { status: 400 });
     }
 
-    const isValid = authenticator.verify({ token: code, secret: user.totpSecret });
+    const totpSecret = user.totpSecret.includes(':')
+      ? decryptSecret(user.totpSecret)
+      : user.totpSecret;
+    const isValid = authenticator.verify({ token: code, secret: totpSecret });
     if (!isValid) {
       recordRateLimitAttempt(rateKey, VERIFY_2FA_WINDOW_MS);
       return NextResponse.json({ error: 'Invalid authenticator code. Please try again.' }, { status: 401 });

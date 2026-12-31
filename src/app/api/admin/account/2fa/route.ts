@@ -4,6 +4,7 @@ import { authenticator } from 'otplib';
 import QRCode from 'qrcode';
 import { prisma } from '@/lib/prisma';
 import { requireAdminApi } from '@/lib/auth';
+import { decryptSecret, encryptSecret } from '@/lib/crypto';
 
 export async function POST(req: Request) {
   const auth = await requireAdminApi();
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
       const secret = authenticator.generateSecret();
       await prisma.adminUser.update({
         where: { id: user.id },
-        data: { totpSecret: secret, twoFactorEnabled: false },
+        data: { totpSecret: encryptSecret(secret), twoFactorEnabled: false },
       });
 
       const otpAuthUrl = authenticator.keyuri(user.email, 'Aurelia Interiors Admin', secret);
@@ -43,7 +44,10 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Please generate a 2FA QR code first.' }, { status: 400 });
       }
 
-      const valid = authenticator.verify({ token: code, secret: user.totpSecret });
+      const totpSecret = user.totpSecret.includes(':')
+        ? decryptSecret(user.totpSecret)
+        : user.totpSecret;
+      const valid = authenticator.verify({ token: code, secret: totpSecret });
       if (!valid) {
         return NextResponse.json({ error: 'Invalid 6-digit code. Please try again.' }, { status: 401 });
       }

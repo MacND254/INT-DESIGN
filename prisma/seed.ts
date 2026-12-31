@@ -9,7 +9,10 @@ async function main() {
   const existingAdmins = await prisma.adminUser.count();
   if (existingAdmins === 0) {
     const adminEmail = (process.env.ADMIN_EMAIL || 'admin@aureliainteriors.com').trim().toLowerCase();
-    const adminPassword = process.env.ADMIN_PASSWORD || 'ChangeMe2026!';
+    const adminPassword = process.env.ADMIN_PASSWORD;
+    if (!adminPassword || adminPassword.length < 12) {
+      throw new Error('Set ADMIN_PASSWORD to a unique password of at least 12 characters before seeding.');
+    }
     const adminName = process.env.ADMIN_NAME || 'Studio Director';
 
     const passwordHash = await bcrypt.hash(adminPassword, 12);

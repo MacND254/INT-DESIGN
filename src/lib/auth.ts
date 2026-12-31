@@ -8,7 +8,10 @@ export const PENDING_2FA_COOKIE_NAME = 'aurelia_admin_2fa_pending';
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 2; // 2 hours max active session
 
 function getJwtSecret(): Uint8Array {
-  const secret = process.env.JWT_SECRET || 'aurelia-dev-jwt-secret-replace-in-production';
+  const secret = process.env.JWT_SECRET;
+  if (!secret || secret.length < 32) {
+    throw new Error('JWT_SECRET must be set to at least 32 characters.');
+  }
   return new TextEncoder().encode(secret);
 }
 

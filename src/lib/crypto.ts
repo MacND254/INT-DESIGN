@@ -1,7 +1,10 @@
 import crypto from 'node:crypto';
 
 function getKey(): Buffer {
-  const raw = process.env.ENCRYPTION_KEY || process.env.JWT_SECRET || 'aurelia-dev-fallback-encryption-key-change-me';
+  const raw = process.env.ENCRYPTION_KEY;
+  if (!raw || raw.length < 32) {
+    throw new Error('ENCRYPTION_KEY must be set to at least 32 characters.');
+  }
   return crypto.createHash('sha256').update(raw).digest();
 }
 

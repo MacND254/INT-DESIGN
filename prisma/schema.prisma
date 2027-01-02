@@ -95,6 +95,26 @@ model AuditLog {
   @@map("audit_logs")
 }
 
+model VisitorLog {
+  id           String   @id @default(cuid())
+  ipAddress    String
+  userAgent    String
+  deviceType   String   @default("Desktop")
+  browser      String   @default("Other")
+  os           String   @default("Other")
+  country      String?
+  city         String?
+  path         String   @default("/")
+  referer      String?
+  isAdminRoute Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([ipAddress])
+  @@index([path])
+  @@map("visitor_logs")
+}
+
 model HeroSlide {
   id           String   @id @default(cuid())
   title        String

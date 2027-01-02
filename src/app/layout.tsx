@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { PwaManager } from '@/components/PwaManager';
 import { CookieConsentManager } from '@/components/CookieConsentManager';
 import { AnalyticsTracker } from '@/components/AnalyticsTracker';
+import { VisitLogger } from '@/components/VisitLogger';
 import { prisma } from '@/lib/prisma';
 import { getThemePreset, hexToRgbChannels } from '@/lib/themes';
 import './globals.css';
@@ -89,6 +90,7 @@ export default async function RootLayout({
         <PwaManager />
         <CookieConsentManager />
         <AnalyticsTracker />
+        <VisitLogger />
       </body>
     </html>
   );

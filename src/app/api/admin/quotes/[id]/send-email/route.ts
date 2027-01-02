@@ -4,12 +4,14 @@ import { requireAdminApi } from '@/lib/auth';
 import { sendStudioEmail } from '@/lib/mailer';
 import { renderStudioPdfBuffer } from '@/lib/pdf';
 import { formatCurrency, formatShortDate } from '@/lib/format';
+import { recordAuditLog } from '@/lib/audit';
 
-export async function POST(_req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, { params }: { params: { id: string } }) {
   const auth = await requireAdminApi();
   if ('error' in auth) return auth.error;
 
   try {
+    const body = await req.json().catch(() => ({}));
     const quote = await prisma.quote.findUnique({
       where: { id: params.id },
       include: { items: { orderBy: { displayOrder: 'asc' } } },
@@ -18,8 +20,9 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
     if (!quote) {
       return NextResponse.json({ error: 'Quotation not found.' }, { status: 404 });
     }
-    if (!quote.clientEmail) {
-      return NextResponse.json({ error: 'Client email address is missing on this quotation.' }, { status: 400 });
+    const targetEmail = String(body.to || quote.clientEmail || '').trim();
+    if (!targetEmail) {
+      return NextResponse.json({ error: 'Recipient email address is required.' }, { status: 400 });
     }
 
     const settings = await prisma.studioSettings.findUnique({ where: { id: 'default' } });
@@ -59,9 +62,14 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
       }
     );
 
+    const customSubject = body.subject ? String(body.subject).trim() : '';
+    const customMessage = body.message ? String(body.message).trim() : '';
+
     const res = await sendStudioEmail({
-      to: quote.clientEmail,
-      subject: `Quotation ${quote.quoteNumber} from ${settings?.studioName || 'Aurelia Interiors'}`,
+      to: targetEmail,
+      subject:
+        customSubject ||
+        `Quotation ${quote.quoteNumber} from ${settings?.studioName || 'Aurelia Interiors'}`,
       html: `
         <div style="font-family: sans-serif; max-width: 560px; margin: 0 auto; border: 1px solid #e4e4e7; border-radius: 8px; overflow: hidden;">
           <div style="background: #0A0A0A; color: #D4AF37; padding: 20px 24px;">
@@ -69,12 +77,17 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
           </div>
           <div style="padding: 24px; color: #18181B; line-height: 1.6;">
             <p>Dear ${quote.clientName},</p>
-            <p>Please find attached your official quotation <strong>${quote.quoteNumber}</strong> totaling <strong>${formatCurrency(grandTotal, currency)}</strong>.</p>
-            <p>We look forward to crafting your space.</p>
+            ${
+              customMessage
+                ? `<p style="white-space: pre-line;">${customMessage.replace(/</g, '&lt;')}</p>`
+                : `<p>Please find attached your official quotation <strong>${quote.quoteNumber}</strong> totaling <strong>${formatCurrency(grandTotal, currency)}</strong>.</p><p>We look forward to crafting your space.</p>`
+            }
           </div>
         </div>
       `,
-      text: `Dear ${quote.clientName}, please find attached Quotation ${quote.quoteNumber} totaling ${formatCurrency(grandTotal, currency)}.`,
+      text:
+        customMessage ||
+        `Dear ${quote.clientName}, please find attached Quotation ${quote.quoteNumber} totaling ${formatCurrency(grandTotal, currency)}.`,
       attachments: [
         {
           filename: `${quote.quoteNumber}.pdf`,
@@ -92,7 +105,17 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
       await prisma.quote.update({ where: { id: quote.id }, data: { status: 'SENT' } });
     }
 
-    return NextResponse.json({ success: true, message: `Quotation sent to ${quote.clientEmail}` });
+    await recordAuditLog({
+      actorId: auth.session.sub,
+      actorEmail: auth.session.email,
+      action: 'DOC_SHARED_EMAIL',
+      targetType: 'Quote',
+      targetId: quote.id,
+      req,
+      metadata: { docNumber: quote.quoteNumber, to: targetEmail },
+    });
+
+    return NextResponse.json({ success: true, message: `Quotation PDF sent to ${targetEmail}` });
   } catch (err: any) {
     console.error('Send quote email error:', err);
     return NextResponse.json({ error: err.message || 'Failed to send quotation email.' }, { status: 500 });

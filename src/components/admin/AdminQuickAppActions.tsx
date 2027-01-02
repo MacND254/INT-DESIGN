@@ -12,14 +12,14 @@ export function AdminQuickAppActions() {
     router.push('/');
   };
 
-  const handleInstallApp = async () => {
+  const handleInstallAdminApp = async () => {
     const promptEvent = typeof window !== 'undefined' ? window.__aureliaInstallPrompt : null;
     if (promptEvent) {
       await promptEvent.prompt();
       const choice = await promptEvent.userChoice;
       if (choice.outcome === 'accepted') {
         window.__aureliaInstallPrompt = null;
-        setStatusMsg('App installed! Both User & Admin shortcuts are available.');
+        setStatusMsg('Aurelia Studio Admin app installed!');
       }
       return;
     }
@@ -30,9 +30,11 @@ export function AdminQuickAppActions() {
         (window.navigator as any).standalone === true);
 
     if (isStandalone) {
-      setStatusMsg('Already running in installed app mode.');
+      setStatusMsg('Already running in installed Admin App mode.');
     } else {
-      setStatusMsg('Use the Install icon in your browser address bar (or Share → Add to Home Screen on iOS).');
+      setStatusMsg(
+        'Use the Install icon in your browser address bar while on /admin to install the separate Admin App (or Share → Add to Home Screen on iOS).'
+      );
     }
   };
 
@@ -44,16 +46,16 @@ export function AdminQuickAppActions() {
         className="p-3.5 rounded-lg border border-neutral-800 hover:border-luxury-gold text-neutral-200 transition flex items-center gap-2 text-left"
       >
         <ArrowLeftRight className="w-4 h-4 text-luxury-gold shrink-0" />
-        <span>Switch to User Side</span>
+        <span>Switch to User App</span>
       </button>
 
       <button
         type="button"
-        onClick={handleInstallApp}
+        onClick={handleInstallAdminApp}
         className="p-3.5 rounded-lg border border-neutral-800 hover:border-luxury-gold text-neutral-200 transition flex items-center gap-2 text-left"
       >
         <Smartphone className="w-4 h-4 text-luxury-gold shrink-0" />
-        <span>Install Studio App</span>
+        <span>Install Admin App</span>
       </button>
 
       {statusMsg && (

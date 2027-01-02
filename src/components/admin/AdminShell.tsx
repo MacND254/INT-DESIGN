@@ -11,6 +11,7 @@ import {
   FileText,
   Settings,
   ShieldCheck,
+  FileClock,
   LogOut,
   ExternalLink,
   Menu,
@@ -25,6 +26,7 @@ const NAV_ITEMS = [
   { href: '/admin/documents', label: 'Quotes & Invoices', icon: FileText },
   { href: '/admin/settings', label: 'Settings & Mail', icon: Settings },
   { href: '/admin/account', label: 'Account & 2FA', icon: ShieldCheck },
+  { href: '/admin/audit', label: 'Audit Trail', icon: FileClock },
 ];
 
 export function AdminShell({

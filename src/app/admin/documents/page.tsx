@@ -74,6 +74,12 @@ export default function AdminDocumentsPage() {
   const [form, setForm] = useState(EMPTY_DOC);
   const [saving, setSaving] = useState(false);
 
+  const [shareEmailDoc, setShareEmailDoc] = useState<StudioDoc | null>(null);
+  const [shareEmailTo, setShareEmailTo] = useState('');
+  const [shareEmailSubject, setShareEmailSubject] = useState('');
+  const [shareEmailMessage, setShareEmailMessage] = useState('');
+  const [sendingEmail, setSendingEmail] = useState(false);
+
   const loadAll = async () => {
     setLoading(true);
     try {
@@ -195,18 +201,44 @@ export default function AdminDocumentsPage() {
     }
   };
 
-  const handleSendEmail = async (doc: StudioDoc) => {
+  const openShareEmailModal = (doc: StudioDoc) => {
+    const typeLabel = tab === 'quotes' ? 'Quotation' : 'Tax Invoice';
+    const docNum = doc.quoteNumber || doc.invoiceNumber || '';
+    const { total } = calcTotals(doc);
+    setShareEmailDoc(doc);
+    setShareEmailTo(doc.clientEmail || '');
+    setShareEmailSubject(`${typeLabel} ${docNum} from Aurelia Interiors`);
+    setShareEmailMessage(
+      `Please find attached your ${typeLabel} ${docNum} totaling ${formatCurrency(total, currency)}.\n\nWe look forward to working with you.`
+    );
+  };
+
+  const handleSendEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!shareEmailDoc) return;
     const base = tab === 'quotes' ? '/api/admin/quotes' : '/api/admin/invoices';
-    setActionMsg(`Sending email with PDF attachment to ${doc.clientEmail || 'client'}...`);
+    setSendingEmail(true);
+    setActionMsg(`Sending PDF attachment to ${shareEmailTo}...`);
     try {
-      const res = await fetch(`${base}/${doc.id}/send-email`, { method: 'POST' });
+      const res = await fetch(`${base}/${shareEmailDoc.id}/send-email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: shareEmailTo,
+          subject: shareEmailSubject,
+          message: shareEmailMessage,
+        }),
+      });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Email send failed.');
       setActionMsg(data.message);
+      setShareEmailDoc(null);
       await loadAll();
     } catch (err: any) {
       setActionMsg(null);
       alert(err.message || 'Failed to send email.');
+    } finally {
+      setSendingEmail(false);
     }
   };
 
@@ -233,11 +265,12 @@ export default function AdminDocumentsPage() {
     }
   };
 
-  const handleSendWhatsApp = (doc: StudioDoc) => {
+  const handleSendWhatsApp = async (doc: StudioDoc) => {
     const type = tab === 'quotes' ? 'quote' : 'invoice';
     const docNum = doc.quoteNumber || doc.invoiceNumber || '';
     const { total } = calcTotals(doc);
     const pdfUrl = `${window.location.origin}/api/documents/${type}/${doc.publicToken}/pdf`;
+    const downloadUrl = `${pdfUrl}?download=1`;
     const itemsList = doc.items
       .map(
         (i, idx) =>
@@ -245,9 +278,69 @@ export default function AdminDocumentsPage() {
       )
       .join('\n');
 
-    const text = `Hello ${doc.clientName},\n\nHere is your ${type === 'quote' ? 'Quotation' : 'Invoice'} *${docNum}*:\n${itemsList}\n\n*Total: ${formatCurrency(total, currency)}*\n\nView / Download PDF:\n${pdfUrl}`;
+    const text = `Hello ${doc.clientName},\n\nHere is your ${type === 'quote' ? 'Quotation' : 'Invoice'} *${docNum}*:\n${itemsList}\n\n*Total: ${formatCurrency(total, currency)}*\n\nView PDF:\n${pdfUrl}\n\nDownload PDF:\n${downloadUrl}`;
+
+    // Try sharing the actual PDF file via Web Share API on mobile / supported browsers
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        setActionMsg(`Preparing ${docNum}.pdf to share...`);
+        const res = await fetch(downloadUrl, { cache: 'no-store' });
+        if (res.ok) {
+          const blob = await res.blob();
+          const file = new File([blob], `${docNum}.pdf`, { type: 'application/pdf' });
+          if (
+            typeof navigator.canShare === 'function' &&
+            navigator.canShare({ files: [file] })
+          ) {
+            await navigator.share({
+              title: `${type === 'quote' ? 'Quotation' : 'Invoice'} ${docNum}`,
+              text,
+              files: [file],
+            });
+            setActionMsg(`Shared ${docNum}.pdf.`);
+            fetch('/api/admin/documents/share-log', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                channel: 'whatsapp',
+                docType: type,
+                docId: doc.id,
+                docNumber: docNum,
+                recipient: doc.clientPhone,
+                mode: 'native_pdf_share',
+              }),
+            }).catch(() => {});
+            return;
+          }
+        }
+      } catch (err: any) {
+        if (err?.name === 'AbortError') {
+          setActionMsg(null);
+          return;
+        }
+      } finally {
+        setActionMsg(null);
+      }
+    }
+
     const phone = doc.clientPhone ? sanitizeWhatsappNumber(doc.clientPhone) : '';
-    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+    window.open(
+      `https://wa.me/${phone}?text=${encodeURIComponent(text)}`,
+      '_blank',
+      'noopener,noreferrer'
+    );
+    fetch('/api/admin/documents/share-log', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        channel: 'whatsapp',
+        docType: type,
+        docId: doc.id,
+        docNumber: docNum,
+        recipient: doc.clientPhone,
+        mode: 'whatsapp_link',
+      }),
+    }).catch(() => {});
   };
 
   const handleDownloadPdf = async (doc: StudioDoc) => {
@@ -420,9 +513,9 @@ export default function AdminDocumentsPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleSendEmail(doc)}
+                          onClick={() => openShareEmailModal(doc)}
                           className="p-1.5 rounded border border-neutral-800 hover:border-luxury-gold text-neutral-300 hover:text-luxury-gold"
-                          title="Send Email with PDF"
+                          title="Share PDF via Email"
                         >
                           <Mail className="w-4 h-4" />
                         </button>
@@ -715,6 +808,104 @@ export default function AdminDocumentsPage() {
                 >
                   {saving ? 'Saving...' : 'Save Document'}
                 </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {shareEmailDoc && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl border border-luxury-gold/30 bg-neutral-950 p-6 shadow-2xl">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-serif text-xl font-bold text-luxury-gold">
+                Share {shareEmailDoc.quoteNumber || shareEmailDoc.invoiceNumber} PDF via Email
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShareEmailDoc(null)}
+                className="text-neutral-400 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSendEmail} className="space-y-3 text-xs">
+              <div>
+                <label className="block uppercase font-semibold text-neutral-300 mb-1">
+                  Recipient Email *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={shareEmailTo}
+                  onChange={(e) => setShareEmailTo(e.target.value)}
+                  placeholder="client@example.com"
+                  className="w-full px-3 py-2 rounded-lg border border-neutral-800 bg-luxury-black text-white"
+                />
+              </div>
+              <div>
+                <label className="block uppercase font-semibold text-neutral-300 mb-1">
+                  Subject *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={shareEmailSubject}
+                  onChange={(e) => setShareEmailSubject(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-neutral-800 bg-luxury-black text-white"
+                />
+              </div>
+              <div>
+                <label className="block uppercase font-semibold text-neutral-300 mb-1">
+                  Message
+                </label>
+                <textarea
+                  rows={4}
+                  value={shareEmailMessage}
+                  onChange={(e) => setShareEmailMessage(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-neutral-800 bg-luxury-black text-white"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <a
+                  href={`mailto:${encodeURIComponent(shareEmailTo)}?subject=${encodeURIComponent(shareEmailSubject)}&body=${encodeURIComponent(`${shareEmailMessage}\n\nDownload PDF: ${typeof window !== 'undefined' ? window.location.origin : ''}/api/documents/${tab === 'quotes' ? 'quote' : 'invoice'}/${shareEmailDoc.publicToken}/pdf?download=1`)}`}
+                  onClick={() => {
+                    fetch('/api/admin/documents/share-log', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        channel: 'email',
+                        docType: tab === 'quotes' ? 'quote' : 'invoice',
+                        docId: shareEmailDoc.id,
+                        docNumber: shareEmailDoc.quoteNumber || shareEmailDoc.invoiceNumber,
+                        recipient: shareEmailTo,
+                        mode: 'mailto_fallback',
+                      }),
+                    }).catch(() => {});
+                  }}
+                  className="px-3 py-2 rounded-lg border border-neutral-700 hover:border-luxury-gold text-neutral-300"
+                >
+                  Open Mail App
+                </a>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShareEmailDoc(null)}
+                    className="px-4 py-2 rounded-lg border border-neutral-700 text-neutral-300"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={sendingEmail}
+                    className="px-4 py-2 rounded-lg bg-luxury-gold text-luxury-black font-semibold uppercase tracking-wider disabled:opacity-50"
+                  >
+                    {sendingEmail ? 'Sending...' : 'Send PDF Email'}
+                  </button>
+                </div>
               </div>
             </form>
           </div>

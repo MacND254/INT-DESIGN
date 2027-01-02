@@ -2,29 +2,30 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    id: '/?app=user',
     name: 'Aurelia Interiors',
     short_name: 'Aurelia',
     description:
-      'Bespoke residential & commercial interior architecture, custom millwork, and studio management.',
+      'Bespoke residential & commercial interior architecture, custom millwork, and curated luxury furnishings.',
     start_url: '/',
     scope: '/',
     display: 'standalone',
-    background_color: '#0A0A0A',
+    background_color: '#FFFFFF',
     theme_color: '#D4AF37',
     orientation: 'portrait-primary',
     shortcuts: [
       {
-        name: 'User Storefront',
-        short_name: 'Storefront',
-        description: 'Browse portfolio and furniture catalogue',
-        url: '/',
+        name: 'Catalogue',
+        short_name: 'Catalogue',
+        description: 'Browse bespoke furniture & millwork catalogue',
+        url: '/#catalogue',
         icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
       },
       {
-        name: 'Studio Admin',
-        short_name: 'Admin',
-        description: 'Manage catalogue, inquiries, quotes, and settings',
-        url: '/admin',
+        name: 'Portfolio',
+        short_name: 'Portfolio',
+        description: 'Explore completed interior architecture projects',
+        url: '/#portfolio',
         icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
       },
     ],

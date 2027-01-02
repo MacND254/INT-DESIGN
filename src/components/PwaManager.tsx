@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 
 export interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -14,17 +15,25 @@ declare global {
 }
 
 export function PwaManager() {
+  const pathname = usePathname();
+  const isAdmin = pathname?.startsWith('/admin') ?? false;
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {
-        // Ignore service worker registration errors in unsupported environments
-      });
+      if (isAdmin) {
+        navigator.serviceWorker
+          .register('/admin-sw.js', { scope: '/admin/' })
+          .catch(() => {});
+      } else {
+        navigator.serviceWorker
+          .register('/sw.js', { scope: '/' })
+          .catch(() => {});
+      }
     }
 
     const handleBeforeInstall = (e: Event) => {
-      // Allow the browser URL-bar install icon to appear while also exposing the prompt to Admin Quick Actions
       window.__aureliaInstallPrompt = e as BeforeInstallPromptEvent;
     };
 
@@ -32,7 +41,7 @@ export function PwaManager() {
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
     };
-  }, []);
+  }, [isAdmin]);
 
   return null;
 }

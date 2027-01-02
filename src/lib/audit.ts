@@ -19,6 +19,8 @@ export type AuditAction =
   | 'DOC_LINK_ACCESSED'
   | 'DOC_LINK_DENIED'
   | 'DOC_LINK_UPDATED'
+  | 'DOC_SHARED_EMAIL'
+  | 'DOC_SHARED_WHATSAPP'
   | 'SECRETS_ROTATED';
 
 export function getRequestContext(req?: Request): { ipAddress: string; userAgent: string } {

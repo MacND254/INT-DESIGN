@@ -4,12 +4,14 @@ import { requireAdminApi } from '@/lib/auth';
 import { sendStudioEmail } from '@/lib/mailer';
 import { renderStudioPdfBuffer } from '@/lib/pdf';
 import { formatCurrency, formatShortDate } from '@/lib/format';
+import { recordAuditLog } from '@/lib/audit';
 
-export async function POST(_req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, { params }: { params: { id: string } }) {
   const auth = await requireAdminApi();
   if ('error' in auth) return auth.error;
 
   try {
+    const body = await req.json().catch(() => ({}));
     const invoice = await prisma.invoice.findUnique({
       where: { id: params.id },
       include: { items: { orderBy: { displayOrder: 'asc' } } },
@@ -18,8 +20,9 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
     if (!invoice) {
       return NextResponse.json({ error: 'Invoice not found.' }, { status: 404 });
     }
-    if (!invoice.clientEmail) {
-      return NextResponse.json({ error: 'Client email address is missing on this invoice.' }, { status: 400 });
+    const targetEmail = String(body.to || invoice.clientEmail || '').trim();
+    if (!targetEmail) {
+      return NextResponse.json({ error: 'Recipient email address is required.' }, { status: 400 });
     }
 
     const settings = await prisma.studioSettings.findUnique({ where: { id: 'default' } });
@@ -59,9 +62,14 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
       }
     );
 
+    const customSubject = body.subject ? String(body.subject).trim() : '';
+    const customMessage = body.message ? String(body.message).trim() : '';
+
     const res = await sendStudioEmail({
-      to: invoice.clientEmail,
-      subject: `Invoice ${invoice.invoiceNumber} from ${settings?.studioName || 'Aurelia Interiors'}`,
+      to: targetEmail,
+      subject:
+        customSubject ||
+        `Invoice ${invoice.invoiceNumber} from ${settings?.studioName || 'Aurelia Interiors'}`,
       html: `
         <div style="font-family: sans-serif; max-width: 560px; margin: 0 auto; border: 1px solid #e4e4e7; border-radius: 8px; overflow: hidden;">
           <div style="background: #0A0A0A; color: #D4AF37; padding: 20px 24px;">
@@ -69,12 +77,17 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
           </div>
           <div style="padding: 24px; color: #18181B; line-height: 1.6;">
             <p>Dear ${invoice.clientName},</p>
-            <p>Please find attached Tax Invoice <strong>${invoice.invoiceNumber}</strong> totaling <strong>${formatCurrency(grandTotal, currency)}</strong>.</p>
-            <p>Thank you for your business.</p>
+            ${
+              customMessage
+                ? `<p style="white-space: pre-line;">${customMessage.replace(/</g, '&lt;')}</p>`
+                : `<p>Please find attached Tax Invoice <strong>${invoice.invoiceNumber}</strong> totaling <strong>${formatCurrency(grandTotal, currency)}</strong>.</p><p>Thank you for your business.</p>`
+            }
           </div>
         </div>
       `,
-      text: `Dear ${invoice.clientName}, please find attached Invoice ${invoice.invoiceNumber} totaling ${formatCurrency(grandTotal, currency)}.`,
+      text:
+        customMessage ||
+        `Dear ${invoice.clientName}, please find attached Invoice ${invoice.invoiceNumber} totaling ${formatCurrency(grandTotal, currency)}.`,
       attachments: [
         {
           filename: `${invoice.invoiceNumber}.pdf`,
@@ -92,7 +105,17 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
       await prisma.invoice.update({ where: { id: invoice.id }, data: { status: 'SENT' } });
     }
 
-    return NextResponse.json({ success: true, message: `Invoice sent to ${invoice.clientEmail}` });
+    await recordAuditLog({
+      actorId: auth.session.sub,
+      actorEmail: auth.session.email,
+      action: 'DOC_SHARED_EMAIL',
+      targetType: 'Invoice',
+      targetId: invoice.id,
+      req,
+      metadata: { docNumber: invoice.invoiceNumber, to: targetEmail },
+    });
+
+    return NextResponse.json({ success: true, message: `Invoice PDF sent to ${targetEmail}` });
   } catch (err: any) {
     console.error('Send invoice email error:', err);
     return NextResponse.json({ error: err.message || 'Failed to send invoice email.' }, { status: 500 });
